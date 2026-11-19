@@ -79,7 +79,7 @@ export function HomePage() {
       <div className="guides-intro"><h2 id="guides-title">Know how your records work.</h2><p>Clear explanations for privacy, Signet wallet proof, and service terms.</p></div>
       <div className="guide-list">
         <Link to="/privacy"><span><b>Privacy</b><small>What TontineKit stores and how it is used.</small></span><ArrowRight size={18} /></Link>
-        <Link to="/signet"><span><b>Bitcoin Signet</b><small>How wallet signatures work, without a transaction.</small></span><ArrowRight size={18} /></Link>
+        <Link to="/signet"><span><b>Bitcoin Signet</b><small>How wallet-approved test payments work.</small></span><ArrowRight size={18} /></Link>
         <Link to="/terms"><span><b>Terms of use</b><small>The current service scope and its limits.</small></span><ArrowRight size={18} /></Link>
       </div>
     </section>
@@ -91,7 +91,7 @@ export function HomePage() {
 
     <footer className="home-footer">
       <div className="footer-main"><Link to="/" aria-label="TontineKit home"><Brand /></Link><div className="footer-links"><Link to="/privacy">Privacy</Link><Link to="/signet">Bitcoin Signet</Link><Link to="/terms">Terms</Link><Link to="/help">Help</Link>{!user && <Link to="/signin">Sign in</Link>}</div></div>
-      <p className="testnet-note">XOF contributions are organizer-entered records, not Bitcoin transfers. Wallet signatures use Bitcoin Signet; Signet funds have no real-world value. Message signing needs no network fee.</p>
+      <p className="testnet-note">XOF contributions are organizer-entered records, not Bitcoin transfers. Optional Bitcoin transfers use Signet only; Signet coins have no real-world value.</p>
       <span className="copyright">© 2026 TontineKit</span>
     </footer>
   </main>

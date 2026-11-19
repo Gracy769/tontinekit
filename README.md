@@ -5,18 +5,19 @@ Clear, private records for community savings circles.
 TontineKit helps a circle organizer keep contribution schedules, member records, and a shared ledger in one place. The interface is designed for a quick, low-friction workflow on a phone or laptop.
 
 **Current build:** [tontinekit.graceperez769.workers.dev](https://tontinekit.graceperez769.workers.dev)  
-The wallet integration is configured for Bitcoin Signet. Contribution entries are XOF records and are not Bitcoin transfers.
+Bitcoin payments are optional and use the user's wallet on Bitcoin Signet. Contribution entries remain in XOF and are separate from on-chain transfers.
 
 ## What works in this MVP
 
 - Firebase email/password sign-up, sign-in, password reset, and Google sign-in.
 - Private circles with weekly or monthly XOF contribution schedules.
-- Member records and contribution entries, with totals and CSV export.
-- Bitcoin Signet wallet linking through Leather Wallet. A short-lived, one-time challenge is signed and verified with BIP-322 before the address is linked to the signed-in account.
+- Member records and contribution entries, with totals, full-ledger CSV export, and dedicated activity and report pages.
+- Dedicated analytics with monthly contribution trends, per-circle comparisons, contribution-share donut, and top member records.
+- Non-custodial Bitcoin Signet transfers through Sats Connect. The connected wallet controls the keys and asks the user to review the amount and network fee.
 - Current-cycle contribution progress and a payout rotation planner with estimated pool size and turn dates.
 - Cloudflare Workers hosting and API; Neon Postgres stores circle records.
 
-The contribution ledger records amounts in XOF. TontineKit does not send those contributions as Bitcoin. Wallet linking is a signature check only and does not create a transaction or incur a network fee. Any Signet coins have no real-world value.
+The contribution ledger records amounts in XOF. The optional Signet transfer page sends satoshis only after wallet approval; the app does not convert XOF to USD, INR, or BTC. Signet coins have no real-world value.
 
 ## Demo and submission
 
@@ -27,21 +28,19 @@ Follow [`DEMO.md`](DEMO.md) for sample records, a click-by-click walkthrough, an
 ```mermaid
 flowchart LR
   U[Organizer in browser] -->|Firebase ID token| W[Cloudflare Worker API]
-  U -->|Sign BIP-322 message| L[Leather Wallet]
-  L -->|Signature response| U
-  U -->|Challenge and signature| W
+  U -->|Sign and broadcast Signet transfer after wallet confirmation| L[Bitcoin wallet via Sats Connect]
   W -->|Owner-scoped SQL| N[(Neon Postgres)]
   U -->|Firebase Auth| F[Firebase Authentication]
 ```
 
-The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes circle queries to that UID, and connects to Neon with a server-only database secret. Leather signs a one-time Bitcoin Signet message; the app does not request a transaction signature. XOF contribution records stay off-chain.
+The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes circle queries to that UID, and connects to Neon with a server-only database secret. Sats Connect asks the connected wallet to approve Signet transfers. XOF contribution records stay off-chain.
 
 ## Current constraints and next iteration
 
 - Only the organizer has an account and can see that organizer's circle records. Shared member access and automated reminders are not implemented.
 - Contribution records are manually entered and do not prove a cash or mobile-money payment.
 - Rotation dates and pool values are estimates based on the member order and circle schedule; there is no payout execution.
-- Signet wallet proof links a Bitcoin address but does not establish a balance or transaction history.
+- Signet transfers are optional and do not establish a savings contribution or payout.
 - Next, measure time spent reconciling a circle's records and the rate of missing or duplicate entries with consenting organizers, then prioritize shared confirmation and reminder flows.
 
 ## Stack
@@ -50,7 +49,7 @@ The browser authenticates with Firebase. The Worker verifies each Firebase ID to
 - Firebase Authentication (email/password and Google)
 - Cloudflare Workers with Static Assets
 - Neon Postgres using the serverless driver
-- Leather Wallet Signet message signing; BIP-322 verification in the Worker (`@arkade-os/sdk`)
+- Sats Connect Bitcoin wallet connection and Signet transaction requests
 
 ## Run locally
 
@@ -100,24 +99,22 @@ Keep each environment in its own new project. Do not paste credentials from anot
 
 The only Worker secret required by the app is `DATABASE_URL`. Firebase ID tokens are checked against Google's public signing keys and the configured Firebase Project ID. No Firebase service-account key is required or stored in the browser.
 
-## Wallet linking
+## Bitcoin Signet transfers
 
-Install Leather Wallet and use a Bitcoin Signet account. TontineKit asks Leather to sign a message containing the account UID, origin, wallet address, timestamp, and one-time nonce. The Cloudflare Worker checks the signature, expiration, account, and unused nonce before saving the address. The nonce expires after five minutes and is consumed after a successful verification.
-
-No private key or seed phrase is requested or stored. TontineKit does not use MetaMask or WalletConnect because this flow is for Bitcoin Signet addresses. Wallet linking is separate from Firebase account sign-in.
+Connect a compatible wallet such as Xverse or UniSat through Sats Connect. Switch that wallet to Signet, enter a Signet recipient and satoshi amount, then review and approve in the wallet. The wallet constructs, signs, and broadcasts the transaction; TontineKit never receives a seed phrase or private key. The wallet displays its network fee before approval. These transfers are test-only and unrelated to the XOF savings ledger.
 
 ## Data and security notes
 
 - Every API request except `/api/health` requires a Firebase ID token.
 - Queries are parameterized through the Neon serverless driver.
 - Circle reads and writes are scoped to the authenticated Firebase UID.
-- Wallet challenges are short-lived and single-use; a Bitcoin signature is verified server-side before linking.
+- The browser asks the wallet to approve and submit Bitcoin Signet transfers; transaction approval and network fees stay in the wallet.
 - No personal data or tokens are written to application logs.
 - Contribution records are organizer-entered records; they do not independently prove that a cash or mobile-money transfer occurred.
 
 ## Database migration
 
-`migrations/0001_initial.sql` creates the circle, member, contribution, wallet challenge, and linked wallet tables. Apply it to the new Neon database before using the API.
+`migrations/0001_initial.sql` creates the circle, member, contribution, and legacy wallet tables. Wallet tables are no longer used by the app and are left in place to avoid dropping data. Apply the migration to the new Neon database before using the API.
 
 ## Before a production launch
 

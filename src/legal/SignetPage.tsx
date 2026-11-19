@@ -1,11 +1,11 @@
 import { InfoPageLayout } from './InfoPageLayout'
 
 export function SignetPage() {
-  return <InfoPageLayout title="Bitcoin Signet, explained." intro="TontineKit can optionally link a Bitcoin address by verifying a message signature. It does not use Bitcoin for tontine payments.">
-    <section className="info-section"><h2>What Signet means</h2><p>Signet is a Bitcoin test network. Its coins are for testing and have no real-world value. TontineKit uses Signet for wallet-ownership proof only.</p></section>
-    <section className="info-section"><h2>How wallet linking works</h2><ol><li>Install Leather Wallet and choose a Bitcoin Signet account.</li><li>Connect the wallet from the Bitcoin identity panel in your workspace.</li><li>Review and sign the one-time message in Leather. The message proves control of the address; it is not a payment request.</li><li>TontineKit verifies the signature before linking the address to your account.</li></ol></section>
-    <section className="info-section"><h2>Fees and transactions</h2><p>Message signing does not broadcast a Bitcoin transaction, so it does not require a transaction fee. Contribution amounts are entered as XOF records and are not sent to the Bitcoin network.</p></section>
-    <section className="info-section"><h2>Wallet safety</h2><p>TontineKit never asks for your seed phrase or private key. Approve only the message shown in your own Leather wallet. You can disconnect a linked address from the dashboard.</p></section>
-    <p className="info-callout"><strong>Keep your recovery phrase private.</strong> TontineKit cannot recover a wallet or reverse a blockchain transaction.</p>
+  return <InfoPageLayout title="Bitcoin Signet, explained." intro="TontineKit can send test Bitcoin from a wallet you control. Savings-circle contributions remain a separate XOF ledger.">
+    <section className="info-section"><h2>What Signet means</h2><p>Signet is a Bitcoin test network. Signet coins have no real-world value and must never be treated as savings or payments.</p></section>
+    <section className="info-section"><h2>Connect and send</h2><ol><li>Install a Sats Connect compatible wallet such as Xverse or UniSat.</li><li>Switch the wallet to Bitcoin Signet and connect from Signet payments.</li><li>Enter a Signet recipient address and an amount in satoshis.</li><li>Review the recipient, amount, Signet network, and fee in your wallet before approving.</li></ol></section>
+    <section className="info-section"><h2>Fees and transactions</h2><p>Your wallet calculates and displays the network fee before approval. TontineKit does not convert between XOF, USD, INR, and sats; recorded tontine contributions are not sent as Bitcoin.</p></section>
+    <section className="info-section"><h2>Wallet safety</h2><p>TontineKit never asks for your seed phrase or private key. A transaction, once broadcast, may be irreversible. Confirm the network and recipient in your wallet before you approve.</p></section>
+    <p className="info-callout"><strong>Signet coins are for testing only.</strong> Never send real funds to a Signet address.</p>
   </InfoPageLayout>
 }

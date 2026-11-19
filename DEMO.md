@@ -1,45 +1,41 @@
 # TontineKit demo and video guide
 
-## Prepare a clean walkthrough
+## Sign in to the seeded demo
 
-Use a separate Firebase sign-in for the demo if you do not want sample records mixed with your everyday account. The records are stored under that signed-in account in the TontineKit Neon database. Use invented names and amounts; never record real member details or passwords.
+The separate Firebase demo user has fictional sample records for three circles and thirteen members. Its email and generated password are saved in the ignored local file `DEMO_CREDENTIALS.local.txt`. Do not commit or publish that file. The demo account is intentionally independent from your personal account.
 
-1. Open [the live app](https://tontinekit.graceperez769.workers.dev) and create or sign in to the demo account.
-2. Create a circle called **Dakar Market Savings**. Set it to **5,000 XOF monthly**.
-3. Add four fictional members: Awa, Mariama, Fatou, and Ibrahima.
-4. Record two contributions for the current month: Awa, 5,000 XOF, note `November round`; then Mariama, 5,000 XOF, note `November round`.
-5. Show the circle’s cycle progress. It should read **2 of 4 contributions recorded**.
-6. Open **Plan rotation**. Show the estimated 20,000 XOF pool and the ordered turns. Explain that the dates are a planning preview and the app does not transfer money.
-7. Record one more contribution, then show the activity table and download its CSV.
-8. Show search, profile options, and the separate Privacy, Signet, and Terms pages.
-9. If Leather linking is working on your Signet account, connect it and approve the message in Leather. Show that it asks for a message signature, not a transaction. Do not claim a wallet is linked unless the dashboard confirms it.
+1. Open [the live app](https://tontinekit.graceperez769.workers.dev) and sign in with the local demo credentials.
+2. On Overview, show the aggregate XOF total, active circle and member counts, and recent entries.
+3. Open **My circles** to show schedules, cycle progress, member records, and the rotation preview.
+4. Open **Activity** for the latest entries, **Analytics** for the monthly trend, circle comparison, donut share, and contributor ranking, then **Reports** to export the complete ledger as CSV.
+5. Open **Signet payments** to show the separate wallet connection and transaction request. You can demonstrate the UI without sending. If you send, use only test coins; verify Signet, destination, amount, and wallet fee before approving.
+6. Show the profile menu and the Privacy, Signet, and Terms pages.
 
-The dashboard stores organizer-entered records. The “recorded this cycle” count is based on entries in the current calendar week/month; it does not prove that anyone paid. The rotation is a planning estimate, not a payout instruction.
+The circles and their member names are fictional. Contribution entries are organizer-entered records, not payment confirmations. Rotation is a planning preview and does not move funds.
 
 ## Three-minute video outline
 
-The hackathon page asks for a 3-minute demo and evaluates a real end-to-end MVP, local impact, security, UX, and clear documentation. Keep the recording focused on the running product:
-
 | Time | Show and say |
 | --- | --- |
-| 0:00–0:20 | **Problem:** “Small savings circles need a clear way to track who contributed and what the agreed rotation looks like.” Keep the claim scoped; do not say you have measured impact unless you have. |
-| 0:20–0:35 | Introduce TontineKit and the intended user: a circle organizer keeping a private, readable ledger. |
-| 0:35–1:05 | Create or open Dakar Market Savings. Show the XOF amount and monthly rhythm, then the four fictional member records. |
-| 1:05–1:30 | Record Awa and Mariama’s contributions. Show the progress count change. |
-| 1:30–1:55 | Open Plan rotation. Explain the estimated pool and ordered turns; state clearly that this is not a transfer. |
-| 1:55–2:15 | Show the activity table, search, and CSV export. |
-| 2:15–2:35 | Show the Leather Signet message-signing flow only if it succeeds. Say that the proof links an address; it does not move BTC and Signet coins have no real-world value. |
-| 2:35–3:00 | Explain the stack (Firebase Authentication, Cloudflare Worker, Neon Postgres, Bitcoin Signet message proof), current limits, and next measurement: organizer reconciliation time and missing/duplicate record corrections. |
+| 0:00–0:20 | **Problem:** “Savings circles need clear records of contributions and a predictable view of the rotation.” Avoid claiming measured results. |
+| 0:20–0:35 | Introduce TontineKit: a private organizer workspace for circle schedules, member records, and an XOF ledger. |
+| 0:35–1:00 | Sign in with the seeded demo account. Show the three circles, member count, XOF totals, and recent entries. |
+| 1:00–1:25 | Open My circles and show one schedule, cycle progress, and the rotation preview. State that the rotation is a planning aid. |
+| 1:25–1:55 | Show Analytics: monthly trend, comparisons, circle-share donut, and contributor ranking. Explain all charts derive from sample organizer-entered records. |
+| 1:55–2:15 | Show Reports and download the CSV. Mention that records are private to the signed-in organizer. |
+| 2:15–2:35 | Show Signet payments and explain the wallet controls keys, reviews fees, and only sends test coins. Do not send anything during the video unless the receiving address is yours and you have confirmed Signet. |
+| 2:35–3:00 | Explain Firebase Authentication, Cloudflare Worker, Neon Postgres, and Sats Connect. State limits: no real-money collection, shared member accounts, or automated payouts. |
 
 ## Record and submit
 
-On Windows 11, press **Win + Shift + R** to select the app area and start a Snipping Tool screen recording, or use **Win + Alt + R** with Xbox Game Bar. Game Bar saves an MP4 in `Videos\Captures`. Record at 1080p if available, maximize the browser, close unrelated tabs, zoom the app to a readable size, silence notifications, and do one rehearsal first. Use a headset mic or add a short voiceover; no background music is needed.
+On Windows, press **Win + Shift + R** to select the app area and start a Snipping Tool screen recording, or **Win + Alt + R** with Xbox Game Bar. Game Bar saves MP4 files in `Videos\Captures`. Maximize the browser, close unrelated tabs, zoom the app to a readable size, silence notifications, and rehearse once. Use a headset microphone or add a short voiceover.
 
-Upload the finished clip to YouTube or Vimeo, make sure judges can view it, then paste the video URL into the Devpost **Video demo link** field. Fill in the solution description, working prototype URL, source-code repository, and any additional required fields shown in the submission form. Do not wait until the final minutes to submit.
+Upload the finished clip to YouTube or Vimeo with judge-accessible permissions, then paste its URL into Devpost's **Video demo link** field. Include the live prototype URL and private source repository when submitting. Verify all submission fields well before the deadline.
 
-## Claims and limitations to disclose
+## Claims and limitations
 
-- XOF entries are records only; TontineKit does not receive, hold, or send those contributions.
-- Signet is a test network. Signet BTC has no real-world value.
-- A Bitcoin message signature shows control of an address at signing time; it is not proof of a current balance or payment history.
-- Circle records are private to the signed-in organizer in this version; shared member accounts and reminders are future work.
+- XOF entries are organizer-entered records, not payment confirmations; the app does not receive or hold XOF.
+- Signet coins have no real-world value. Bitcoin transactions are separate from savings records.
+- A Bitcoin wallet must be switched to Signet. Its own prompt shows destination, amount, and fee; the user must approve.
+- Circle records are scoped to the signed-in organizer. Shared member accounts and reminders are not implemented.
+- The rotation preview estimates a pool from the configured contribution and member count; there is no payout execution.

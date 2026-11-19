@@ -1,9 +1,5 @@
 import { neon } from '@neondatabase/serverless'
 import { jwtVerify, createRemoteJWKSet } from 'jose'
-import { BIP322 } from '@arkade-os/sdk'
-import { base64 } from '@scure/base'
-import { Transaction } from '@scure/btc-signer/transaction.js'
-import { RawWitness } from '@scure/btc-signer/script.js'
 
 interface Env {
   DATABASE_URL?: string
@@ -64,6 +60,23 @@ export default {
         return ok({ group: { id: circle.id, name: circle.name, contributionXof: Number(circle.contribution_xof), frequency: circle.frequency, createdAt: circle.created_at, memberCount: 0, totalXof: 0, members: [], recentContributions: [] } }, 201)
       }
 
+      if (url.pathname === '/api/analytics' && request.method === 'GET') {
+        const monthlyRows = await sql`SELECT to_char(date_trunc('month', c.created_at), 'YYYY-MM') AS period, COALESCE(SUM(c.amount_xof), 0)::int AS total_xof, COUNT(*)::int AS record_count FROM contributions c JOIN circles g ON g.id = c.group_id WHERE g.owner_uid = ${uid} AND c.created_at >= date_trunc('month', NOW()) - INTERVAL '5 months' GROUP BY date_trunc('month', c.created_at) ORDER BY date_trunc('month', c.created_at)`
+        const circleRows = await sql`SELECT g.id, g.name, COALESCE(SUM(c.amount_xof), 0)::int AS total_xof, COUNT(c.id)::int AS record_count FROM circles g LEFT JOIN contributions c ON c.group_id = g.id WHERE g.owner_uid = ${uid} GROUP BY g.id, g.name ORDER BY total_xof DESC, g.created_at DESC`
+        const memberRows = await sql`SELECT m.id, m.display_name, g.name AS circle_name, COALESCE(SUM(c.amount_xof), 0)::int AS total_xof FROM circle_members m JOIN circles g ON g.id = m.group_id LEFT JOIN contributions c ON c.member_id = m.id WHERE g.owner_uid = ${uid} GROUP BY m.id, m.display_name, g.name ORDER BY total_xof DESC, m.display_name LIMIT 12`
+        return ok({
+          monthly: monthlyRows.map((row) => ({ period: row.period, totalXof: Number(row.total_xof), recordCount: Number(row.record_count) })),
+          circles: circleRows.map((row) => ({ id: row.id, name: row.name, totalXof: Number(row.total_xof), recordCount: Number(row.record_count) })),
+          members: memberRows.map((row) => ({ id: row.id, name: row.display_name, circleName: row.circle_name, totalXof: Number(row.total_xof) })),
+        })
+      }
+
+      if (url.pathname === '/api/reports/contributions' && request.method === 'GET') {
+        const rows = await sql`SELECT c.id, c.member_id, m.display_name AS member_name, g.name AS circle_name, c.amount_xof, c.note, c.created_at FROM contributions c JOIN circles g ON g.id = c.group_id JOIN circle_members m ON m.id = c.member_id WHERE g.owner_uid = ${uid} ORDER BY c.created_at DESC LIMIT 1001`
+        const hasMore = rows.length > 1000
+        return ok({ hasMore, contributions: rows.slice(0, 1000).map(contributionJson) })
+      }
+
       const memberPath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/members$/i)
       if (memberPath && request.method === 'POST') {
         const groupId = memberPath[1]
@@ -89,64 +102,6 @@ export default {
         const rows = await sql`INSERT INTO contributions (group_id, member_id, amount_xof, note, created_by) VALUES (${groupId}, ${memberId}, ${amount}, ${note}, ${uid}) RETURNING id, member_id, amount_xof, note, created_at`
         const member = await sql`SELECT display_name FROM circle_members WHERE id = ${memberId}`
         return ok({ contribution: { id: rows[0].id, memberId: rows[0].member_id, memberName: member[0].display_name, amountXof: Number(rows[0].amount_xof), note: rows[0].note, createdAt: rows[0].created_at } }, 201)
-      }
-
-      if (url.pathname === '/api/wallet' && request.method === 'GET') {
-        const rows = await sql`SELECT address, network FROM bitcoin_wallets WHERE user_uid = ${uid} LIMIT 1`
-        return ok({ wallet: rows[0] ? { address: rows[0].address, network: rows[0].network } : null })
-      }
-
-      if (url.pathname === '/api/wallet/challenge' && request.method === 'POST') {
-        const body = await readBody(request)
-        const address = typeof body.address === 'string' ? body.address.trim() : ''
-        if (!/^tb1q[ac-hj-np-z02-9]{20,80}$/i.test(address)) return fail('Use a native SegWit Bitcoin Signet address.', 400)
-        const origin = url.origin
-        const id = crypto.randomUUID()
-        const issued = new Date().toISOString()
-        const message = `TontineKit Signet wallet verification\nOrigin: ${origin}\nAccount: ${uid}\nAddress: ${address}\nNonce: ${id}\nIssued: ${issued}\n\nSigning proves control of this testnet address only. It does not authorize a Bitcoin payment.`
-        await sql`INSERT INTO wallet_challenges (id, user_uid, address, message, expires_at) VALUES (${id}, ${uid}, ${address}, ${message}, NOW() + INTERVAL '5 minutes')`
-        return ok({ challengeId: id, message }, 201)
-      }
-
-      if (url.pathname === '/api/wallet/verify' && request.method === 'POST') {
-        const body = await readBody(request)
-        const challengeId = typeof body.challengeId === 'string' ? body.challengeId : ''
-        const address = typeof body.address === 'string' ? body.address.trim() : ''
-        const signature = typeof body.signature === 'string' ? body.signature : ''
-        if (!challengeId || !address || signature.length < 40 || signature.length > 3000) return fail('The wallet proof is incomplete.', 400)
-        const rows = await sql`SELECT message FROM wallet_challenges WHERE id = ${challengeId} AND user_uid = ${uid} AND address = ${address} AND used_at IS NULL AND expires_at > NOW() LIMIT 1`
-        if (!rows.length) return fail('This verification request expired. Start again.', 400)
-        let simpleSignature = signature
-        try {
-          if (signature.startsWith('smp')) {
-            simpleSignature = signature.slice(3)
-          } else if (signature.startsWith('ful')) {
-            // Leather returns BIP-322 full signatures: a serialized to_sign
-            // transaction. Extract its witness, then verify that witness
-            // against our exact challenge with the BIP-322 verifier.
-            const signedTx = Transaction.fromRaw(base64.decode(signature.slice(3)))
-            if (signedTx.inputsLength !== 1) return fail('The wallet returned an unsupported signature format.', 400)
-            const witness = signedTx.getInput(0).finalScriptWitness
-            if (!witness?.length) return fail('The wallet returned an incomplete signature.', 400)
-            simpleSignature = base64.encode(RawWitness.encode(witness))
-          } else {
-            // BIP-322 permits older signers to omit the `smp` prefix.
-            simpleSignature = signature
-          }
-        } catch {
-          return fail('The wallet returned a malformed signature.', 400)
-        }
-        const verified = BIP322.verify(rows[0].message, simpleSignature, address, 'signet')
-        if (!verified) return fail('The wallet signature could not be verified.', 401)
-        const consumed = await sql`UPDATE wallet_challenges SET used_at = NOW() WHERE id = ${challengeId} AND user_uid = ${uid} AND address = ${address} AND used_at IS NULL AND expires_at > NOW() RETURNING id`
-        if (!consumed.length) return fail('This verification request has already been used.', 409)
-        await sql`INSERT INTO bitcoin_wallets (user_uid, address, network) VALUES (${uid}, ${address}, 'signet') ON CONFLICT (user_uid) DO UPDATE SET address = EXCLUDED.address, network = 'signet', linked_at = NOW()`
-        return ok({ address, network: 'signet' })
-      }
-
-      if (url.pathname === '/api/wallet' && request.method === 'DELETE') {
-        await sql`DELETE FROM bitcoin_wallets WHERE user_uid = ${uid}`
-        return ok({ wallet: null })
       }
 
       return fail('Not found.', 404)
@@ -189,7 +144,7 @@ function positiveInteger(value: unknown): number | null {
   return Number.isSafeInteger(number) && number > 0 && number <= 100_000_000 ? number : null
 }
 function contributionJson(row: Record<string, unknown>) {
-  return { id: row.id, memberId: row.member_id, memberName: row.member_name, amountXof: Number(row.amount_xof), note: row.note, createdAt: row.created_at }
+  return { id: row.id, memberId: row.member_id, memberName: row.member_name, circleName: row.circle_name, amountXof: Number(row.amount_xof), note: row.note, createdAt: row.created_at }
 }
 function ok(body: unknown, status = 200) { return Response.json(body, { status, headers: jsonHeaders }) }
 function fail(error: string, status: number) { return Response.json({ error }, { status, headers: jsonHeaders }) }

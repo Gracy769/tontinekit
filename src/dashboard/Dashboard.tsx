@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowRight, Bell, Check, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, WalletCards, X } from 'lucide-react'
+import { ArrowRight, Bell, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, ChartNoAxesCombined, FileBarChart2, X } from 'lucide-react'
 import type { Circle, Contribution } from '../lib/api'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AnalyticsPage } from './AnalyticsPage'
+import { ReportsPage } from './ReportsPage'
+import { BitcoinPage } from './BitcoinPage'
 import './Interactions.css'
 
-type WalletState = { address: string; network: 'signet' }
 type PopoverName = 'search' | 'activity' | 'profile-top' | 'profile-sidebar' | null
-type DashboardSection = 'overview' | 'circles' | 'activity' | 'wallet'
-
 export function Dashboard() {
   const { user, signOutUser, updateDisplayName, resetPassword } = useAuth()
   const [groups, setGroups] = useState<Circle[]>([])
-  const [wallet, setWallet] = useState<WalletState | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const page = location.pathname.split('/').filter(Boolean).at(-1) ?? 'app'
+  const isBitcoinPage = page === 'bitcoin' || page === 'wallet'
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showGroup, setShowGroup] = useState(false)
@@ -24,7 +27,6 @@ export function Dashboard() {
   const [showRotation, setShowRotation] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
-  const [walletBusy, setWalletBusy] = useState(false)
   const [popover, setPopover] = useState<PopoverName>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [showProfile, setShowProfile] = useState(false)
@@ -32,13 +34,11 @@ export function Dashboard() {
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
   const [profileMessageIsError, setProfileMessageIsError] = useState(false)
-  const [activeSection, setActiveSection] = useState<DashboardSection>('overview')
 
   const refresh = useCallback(async () => {
     setError('')
     try { setGroups((await api.groups()).groups) }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not load your circles.') }
-    try { setWallet((await api.wallet()).wallet) } catch { setWallet(null) }
     finally { setLoading(false) }
   }, [])
   useEffect(() => { void refresh() }, [refresh])
@@ -83,14 +83,6 @@ export function Dashboard() {
     finally { setProfileBusy(false) }
   }
 
-  const scrollToSection = (section: DashboardSection) => {
-    setActiveSection(section)
-    setMobileNav(false)
-    setPopover(null)
-    document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    window.history.replaceState(null, '', `${window.location.pathname}#${section}`)
-  }
-
   const submitGroup = async (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly' }) => {
     setBusy(true); setError('')
     try { await api.createGroup(data); setShowGroup(false); await refresh() }
@@ -112,42 +104,23 @@ export function Dashboard() {
     finally { setBusy(false) }
   }
 
-  const connectWallet = async () => {
-    setWalletBusy(true); setError('')
-    try {
-      const provider = window.LeatherProvider
-      if (!provider) throw new Error('Install Leather Wallet to link a Bitcoin Signet address.')
-      const addresses = await provider.request('getAddresses') as { result?: { addresses?: Array<{ address: string; symbol?: string }> } }
-      const address = addresses.result?.addresses?.find((item) => item.symbol === 'BTC')?.address ?? addresses.result?.addresses?.[0]?.address
-      if (!address) throw new Error('Leather did not return a Bitcoin address.')
-      const { challengeId, message } = await api.walletChallenge(address)
-      const signed = await provider.request('signMessage', { message, network: 'signet', paymentType: 'p2wpkh', type: 'bip322' }) as { result?: { signature?: string; address?: string; message?: string } }
-      const signature = signed.result?.signature
-      if (!signature) throw new Error('The wallet did not return a signature.')
-      const signedAddress = signed.result?.address
-      if (signedAddress && signedAddress.toLowerCase() !== address.toLowerCase()) throw new Error(`Leather signed ${shortAddress(signedAddress)}, but the challenge was for ${shortAddress(address)}. Select that Signet address in Leather and retry.`)
-      if (signed.result?.message && signed.result.message !== message) throw new Error('Leather signed a different message. Please try again.')
-      const linked = await api.verifyWallet({ challengeId, address, signature })
-      setWallet(linked)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Wallet authentication did not complete.') }
-    finally { setWalletBusy(false) }
-  }
-
-  const disconnectWallet = async () => { await api.unlinkWallet(); setWallet(null) }
+  const title = ({ app: 'Overview', circles: 'My circles', activity: 'Activity', analytics: 'Analytics', reports: 'Reports', bitcoin: 'Signet payments', wallet: 'Signet payments' } as Record<string, string>)[page] ?? 'Overview'
 
   return <div className="app-frame">
     <aside className={`sidebar${mobileNav ? ' open' : ''}`}>
       <div className="sidebar-brand"><Brand /><button className="nav-close" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18} /></button></div>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="side-nav">
-        <button type="button" className={`side-link${activeSection === 'overview' ? ' active' : ''}`} onClick={() => scrollToSection('overview')}><LayoutDashboard size={18} />Overview</button>
-        <button type="button" className={`side-link${activeSection === 'circles' ? ' active' : ''}`} onClick={() => scrollToSection('circles')}><Users size={18} />My circles</button>
-        <button type="button" className={`side-link${activeSection === 'activity' ? ' active' : ''}`} onClick={() => scrollToSection('activity')}><Clock3 size={18} />Activity</button>
+        <Link className={`side-link${page === 'app' ? ' active' : ''}`} to="/app" onClick={() => setMobileNav(false)}><LayoutDashboard size={18} />Overview</Link>
+        <Link className={`side-link${page === 'circles' ? ' active' : ''}`} to="/app/circles" onClick={() => setMobileNav(false)}><Users size={18} />My circles</Link>
+        <Link className={`side-link${page === 'activity' ? ' active' : ''}`} to="/app/activity" onClick={() => setMobileNav(false)}><Clock3 size={18} />Activity</Link>
+        <Link className={`side-link${page === 'analytics' ? ' active' : ''}`} to="/app/analytics" onClick={() => setMobileNav(false)}><ChartNoAxesCombined size={18} />Analytics</Link>
+        <Link className={`side-link${page === 'reports' ? ' active' : ''}`} to="/app/reports" onClick={() => setMobileNav(false)}><FileBarChart2 size={18} />Reports</Link>
       </nav>
       <div className="side-separator" />
       <div className="workspace-label">ACCOUNT</div>
       <nav className="side-nav">
-        <button type="button" className={`side-link${activeSection === 'wallet' ? ' active' : ''}`} onClick={() => scrollToSection('wallet')}><WalletCards size={18} />Bitcoin wallet <span className={`nav-dot${wallet ? ' connected' : ''}`} /></button>
+        <Link className={`side-link${isBitcoinPage ? ' active' : ''}`} to="/app/bitcoin" onClick={() => setMobileNav(false)}><Coins size={18} />Signet payments</Link>
         <button type="button" className="side-link" onClick={openProfile}><Settings2 size={18} />Account</button>
         <Link className="side-link" to="/help" onClick={() => setMobileNav(false)}><CircleHelp size={18} />Help center</Link>
       </nav>
@@ -163,15 +136,15 @@ export function Dashboard() {
     <main className="main-area" id="overview">
       <header className="topbar">
         <button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button>
-        <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>Overview</b></div>
+        <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>{title}</b></div>
         <div className="top-actions">
           <div className="popover-anchor" data-dashboard-popover>
             <button className="top-icon" aria-label="Search circles and records" aria-expanded={popover === 'search'} onClick={() => setPopover(popover === 'search' ? null : 'search')}><Search size={18} /></button>
-            {popover === 'search' && <div className="dashboard-popover search-popover"><label className="search-field"><Search size={15} /><input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search circles or members" aria-label="Search circles, members, and records" /><button onClick={() => { setSearchTerm(''); setPopover(null) }} aria-label="Close search"><X size={15} /></button></label><div className="popover-heading">{searchTerm.trim() ? 'MATCHING RECORDS' : 'YOUR CIRCLES'}</div>{searchResults.length ? <div className="search-results">{searchResults.map((result) => <button key={result.key} onClick={() => { setPopover(null); document.getElementById('circles')?.scrollIntoView({ behavior: 'smooth' }) }}><span><b>{result.title}</b><small>{result.detail}</small></span><ArrowRight size={14} /></button>)}</div> : <p className="popover-empty">{loading ? 'Loading your records…' : searchTerm.trim() ? 'No circles or records match that search.' : 'Create a circle to make it searchable here.'}</p>}</div>}
+            {popover === 'search' && <div className="dashboard-popover search-popover"><label className="search-field"><Search size={15} /><input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search circles or members" aria-label="Search circles, members, and records" /><button onClick={() => { setSearchTerm(''); setPopover(null) }} aria-label="Close search"><X size={15} /></button></label><div className="popover-heading">{searchTerm.trim() ? 'MATCHING RECORDS' : 'YOUR CIRCLES'}</div>{searchResults.length ? <div className="search-results">{searchResults.map((result) => <button key={result.key} onClick={() => { setPopover(null); navigate(result.key.startsWith('record-') ? '/app/reports' : '/app/circles') }}><span><b>{result.title}</b><small>{result.detail}</small></span><ArrowRight size={14} /></button>)}</div> : <p className="popover-empty">{loading ? 'Loading your records…' : searchTerm.trim() ? 'No circles or records match that search.' : 'Create a circle to make it searchable here.'}</p>}</div>}
           </div>
           <div className="popover-anchor" data-dashboard-popover>
             <button className="top-icon notification" aria-label="Recent activity" aria-expanded={popover === 'activity'} onClick={() => setPopover(popover === 'activity' ? null : 'activity')}><Bell size={18} />{contributions.length > 0 && <i />}</button>
-            {popover === 'activity' && <div className="dashboard-popover activity-popover"><div className="popover-title"><span>Recent activity</span><button onClick={() => setPopover(null)} aria-label="Close activity"><X size={15} /></button></div>{contributions.length ? <div className="notification-list">{contributions.slice(0, 4).map((item) => <div className="notification-row" key={item.id}><span className="notification-dot"><Coins size={14} /></span><span><b>{item.memberName} · {formatXof(item.amountXof)}</b><small>{item.groupName} · {formatDate(item.createdAt)}</small></span></div>)}</div> : <div className="popover-empty"><b>You’re all caught up.</b><span>Contribution entries you add will appear here.</span></div>}<button className="popover-footer-link" onClick={() => { setPopover(null); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}>View contribution records <ArrowRight size={14} /></button></div>}
+            {popover === 'activity' && <div className="dashboard-popover activity-popover"><div className="popover-title"><span>Recent activity</span><button onClick={() => setPopover(null)} aria-label="Close activity"><X size={15} /></button></div>{contributions.length ? <div className="notification-list">{contributions.slice(0, 4).map((item) => <div className="notification-row" key={item.id}><span className="notification-dot"><Coins size={14} /></span><span><b>{item.memberName} · {formatXof(item.amountXof)}</b><small>{item.groupName} · {formatDate(item.createdAt)}</small></span></div>)}</div> : <div className="popover-empty"><b>You’re all caught up.</b><span>Contribution entries you add will appear here.</span></div>}<button className="popover-footer-link" onClick={() => { setPopover(null); navigate('/app/activity') }}>View contribution records <ArrowRight size={14} /></button></div>}
           </div>
           <div className="top-divider" />
           <div className="popover-anchor" data-dashboard-popover>
@@ -181,33 +154,33 @@ export function Dashboard() {
         </div>
       </header>
       <div className="content-wrap">
-        <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>
-
+        {page === 'app' && <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>}
+        {['circles', 'activity'].includes(page) && <section className="welcome-row"><div><div className="eyebrow">YOUR SAVINGS WORKSPACE</div><h1>{title}</h1><p>{page === 'circles' ? 'Manage circles, members, contribution schedules, and rotation plans.' : 'Review the contribution timeline across your circles.'}</p></div>{page === 'circles' && <button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button>}</section>}
         {error && <div className="page-alert" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={16} /></button></div>}
 
-        <section className="stat-grid">
+        {page === 'analytics' && <AnalyticsPage />}
+        {page === 'reports' && <ReportsPage />}
+        {isBitcoinPage && <BitcoinPage />}
+
+        {page === 'app' && <section className="stat-grid">
           <article className="stat-card"><div className="stat-heading">Total recorded <span className="stat-icon sand"><Coins size={17} /></span></div><div className="stat-value">{formatXof(totals.total)}</div><div className="stat-foot"><span className="muted-dot" />Across your circles</div><div className="mini-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
           <article className="stat-card"><div className="stat-heading">Active circles <span className="stat-icon sage"><Users size={17} /></span></div><div className="stat-value">{groups.length.toString().padStart(2, '0')}</div><div className="stat-foot"><span className="muted-dot" />Groups you manage</div><div className="stat-watermark"><Users size={60} strokeWidth={1.2} /></div></article>
           <article className="stat-card"><div className="stat-heading">People in your circles <span className="stat-icon lilac"><Fingerprint size={17} /></span></div><div className="stat-value">{totals.members.toString().padStart(2, '0')}</div><div className="stat-foot"><span className="muted-dot" />Member records</div><div className="member-dots"><i /><i /><i /><i /><i /><span>+{Math.max(0, totals.members - 5)}</span></div></article>
-        </section>
+        </section>}
 
-        <section className="dashboard-grid">
+        {['app', 'circles'].includes(page) && <section className={`dashboard-grid${page === 'circles' ? ' circles-only' : ''}`}>
           <div className="section-card circles-card" id="circles">
             <div className="card-heading"><div><h2>Your circles</h2><p>Manage contributions and member records.</p></div><button className="text-button" onClick={() => setShowGroup(true)}>Create a circle <ArrowRight size={15} /></button></div>
             {loading ? <div className="loading-state">Loading your circles…</div> : groups.length ? <div className="circle-list">{groups.slice(0, 3).map((group) => <CircleRow key={group.id} group={group} onMembers={() => setShowMember(group.id)} onContribution={() => setShowContribution(group.id)} onRotation={() => setShowRotation(group.id)} />)}</div> : <div className="empty-state"><div className="empty-illustration"><div className="empty-circle"><Users size={25} /></div><span className="empty-spark">✳</span><span className="empty-line one" /><span className="empty-line two" /></div><strong>Your first circle starts here</strong><p>Create a group to organize contributions, keep clear records, and stay in sync.</p><button className="outline-button" onClick={() => setShowGroup(true)}><Plus size={16} /> Create a circle</button></div>}
           </div>
-          <div className="section-card wallet-card" id="wallet">
-            <div className="card-heading"><div><h2>Bitcoin identity</h2><p>Link a Signet wallet to verify ownership.</p></div><span className="network-badge"><i />SIGNET</span></div>
-            <div className="wallet-art"><div className="wallet-orbit orbit-a"/><div className="wallet-orbit orbit-b"/><div className="wallet-coin">₿</div><div className="wallet-ping"><Check size={13} /></div></div>
-            {wallet ? <div className="linked-wallet"><div><b>{shortAddress(wallet.address)}</b><small>Verified Bitcoin wallet · Signet</small></div><button className="disconnect-link" onClick={disconnectWallet}>Disconnect</button></div> : <><p className="wallet-description">Use a message signature to prove control of a Bitcoin address. No transaction or network fee is needed.</p><button className="dark-button" onClick={() => void connectWallet()} disabled={walletBusy}>{walletBusy ? 'Waiting for wallet…' : 'Connect Leather Wallet'}<ArrowRight size={16} /></button><div className="wallet-support">Leather Wallet required <span>·</span> <a href="https://leather.io/" target="_blank" rel="noreferrer">Get the wallet</a></div></>}
-          </div>
         </section>
+        }
 
-        <section className="section-card activity-card" id="activity">
+        {['app', 'activity'].includes(page) && <section className="section-card activity-card" id="activity">
           <div className="card-heading"><div><h2>Recent contributions</h2><p>The latest records across your circles.</p></div><button className="icon-button export-button" title="Export records" onClick={() => exportCsv(contributions)}><Download size={17} /></button></div>
           {contributions.length ? <div className="table-scroll"><table><thead><tr><th>MEMBER</th><th>CIRCLE</th><th>DATE</th><th>NOTE</th><th className="amount-col">AMOUNT</th></tr></thead><tbody>{contributions.map((item) => <tr key={item.id}><td><span className="table-avatar">{item.memberName.slice(0, 1).toUpperCase()}</span><b>{item.memberName}</b></td><td><span className="circle-name-cell">{item.groupName}</span></td><td>{formatDate(item.createdAt)}</td><td>{item.note || '—'}</td><td className="amount-col"><b>{formatXof(item.amountXof)}</b></td></tr>)}</tbody></table></div> : <div className="empty-activity"><FileText size={19} /><span>Contribution records will show here.</span></div>}
-        </section>
-        <footer className="dashboard-footer"><span><ShieldCheck size={14} /> Your records are encrypted in transit and protected by your account.</span><span>All wallet signatures use Bitcoin Signet; Signet funds have no real-world value.</span></footer>
+        </section>}
+        {page === 'app' && <footer className="dashboard-footer"><span><ShieldCheck size={14} /> Your records are encrypted in transit and protected by your account.</span><span>Bitcoin transfers use Signet only; test coins have no real-world value.</span></footer>}
       </div>
     </main>
     {showGroup && <Modal title="Create a circle" subtitle="Set the contribution rhythm for your group." close={() => setShowGroup(false)}><GroupForm submit={submitGroup} busy={busy} /></Modal>}
@@ -265,10 +238,8 @@ function ContributionForm({ group, submit, busy }: { group?: Circle; submit: (me
   return <form className="modal-form" onSubmit={(event) => { event.preventDefault(); submit(memberId, Number(amount), note) }}><label>Member<select value={memberId} onChange={(e) => setMemberId(e.target.value)} required><option value="" disabled>Select a member</option>{group?.members.map((member) => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label>{!group?.members.length && <div className="form-hint">Add at least one member to this circle before recording a contribution.</div>}<label>Amount (XOF)<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} min="1" max="100000000" required /></label><label>Note <span className="optional">Optional</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Week 1 contribution" maxLength={120} /></label><button className="primary-button" disabled={busy || !group?.members.length}>{busy ? 'Saving…' : 'Save contribution'} <ArrowRight size={16} /></button></form>
 }
 
-declare global { interface Window { LeatherProvider?: { request: (method: string, params?: Record<string, unknown>) => Promise<unknown> } } }
 function firstName(name: string) { const first = name.split(/[\s@]/)[0]; return first ? first[0].toUpperCase() + first.slice(1) : 'there' }
 function formatHeaderDate() { return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date()).toUpperCase() }
 function formatXof(amount: number) { return `${new Intl.NumberFormat('fr-SN', { maximumFractionDigits: 0 }).format(amount)} XOF` }
-function shortAddress(address: string) { return `${address.slice(0, 9)}…${address.slice(-7)}` }
 function formatDate(value: string) { return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) }
 function exportCsv(items: Array<Contribution & { groupName: string }>) { const rows = [['Member', 'Circle', 'Date', 'Amount (XOF)', 'Note'], ...items.map((item) => [item.memberName, item.groupName, item.createdAt, String(item.amountXof), item.note ?? ''])]; const escapeCell = (cell: string) => { const safe = /^[\s]*[=+\-@]/.test(cell) ? `'${cell}` : cell; return `"${safe.replaceAll('"', '""')}"` }; const blob = new Blob([rows.map((row) => row.map(escapeCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'tontinekit-contributions.csv'; link.click(); URL.revokeObjectURL(link.href) }
