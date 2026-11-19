@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AuthPage } from './auth/AuthPage'
 import { Dashboard } from './dashboard/Dashboard'
 import { LegalPage } from './legal/LegalPage'
+import { HomePage } from './landing/HomePage'
 
 function Gate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -14,12 +15,13 @@ function Gate({ children }: { children: ReactNode }) {
 function AppRoutes() {
   const { user } = useAuth()
   return <Routes>
+    <Route path="/" element={<HomePage />} />
     <Route path="/signin" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
     <Route path="/signup" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
     <Route path="/app/*" element={<Gate><Dashboard /></Gate>} />
     <Route path="/privacy" element={<LegalPage />} />
     <Route path="/terms" element={<LegalPage />} />
-    <Route path="*" element={<Navigate to={user ? '/app' : '/signin'} replace />} />
+    <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 }
 

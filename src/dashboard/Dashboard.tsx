@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
-import { ArrowRight, Bell, Check, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Menu, Plus, Search, Settings2, ShieldCheck, Users, WalletCards, X } from 'lucide-react'
+import type { FormEvent, ReactNode } from 'react'
+import { ArrowRight, Bell, Check, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, WalletCards, X } from 'lucide-react'
 import type { Circle, Contribution } from '../lib/api'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
+import './Interactions.css'
 
 type WalletState = { address: string; network: 'signet' }
+type PopoverName = 'search' | 'activity' | 'profile-top' | 'profile-sidebar' | null
 
 export function Dashboard() {
-  const { user, signOutUser } = useAuth()
+  const { user, signOutUser, updateDisplayName, resetPassword } = useAuth()
   const [groups, setGroups] = useState<Circle[]>([])
   const [wallet, setWallet] = useState<WalletState | null>(null)
   const [loading, setLoading] = useState(true)
@@ -20,6 +22,13 @@ export function Dashboard() {
   const [busy, setBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [walletBusy, setWalletBusy] = useState(false)
+  const [popover, setPopover] = useState<PopoverName>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [showProfile, setShowProfile] = useState(false)
+  const [profileName, setProfileName] = useState(user?.displayName ?? '')
+  const [profileBusy, setProfileBusy] = useState(false)
+  const [profileMessage, setProfileMessage] = useState('')
+  const [profileMessageIsError, setProfileMessageIsError] = useState(false)
 
   const refresh = useCallback(async () => {
     setError('')
@@ -32,6 +41,43 @@ export function Dashboard() {
 
   const totals = useMemo(() => groups.reduce((acc, group) => ({ total: acc.total + group.totalXof, members: acc.members + group.memberCount }), { total: 0, members: 0 }), [groups])
   const contributions = useMemo(() => groups.flatMap((group) => group.recentContributions.map((item) => ({ ...item, groupName: group.name }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6), [groups])
+  const searchResults = useMemo(() => {
+    const query = searchTerm.trim().toLocaleLowerCase()
+    const results = groups.flatMap((group) => {
+      const circleMatch = !query || group.name.toLocaleLowerCase().includes(query)
+      const circle = circleMatch ? [{ title: group.name, detail: `Circle · ${group.memberCount} ${group.memberCount === 1 ? 'member' : 'members'}`, key: `circle-${group.id}` }] : []
+      const members = group.members.filter((member) => !query || member.displayName.toLocaleLowerCase().includes(query)).map((member) => ({ title: member.displayName, detail: `Member · ${group.name}`, key: `member-${member.id}` }))
+      const records = group.recentContributions.filter((item) => !query || `${item.memberName} ${item.note ?? ''} ${item.amountXof} ${group.name}`.toLocaleLowerCase().includes(query)).map((item) => ({ title: `${formatXof(item.amountXof)} · ${item.memberName}`, detail: `Contribution · ${group.name}`, key: `record-${item.id}` }))
+      return [...circle, ...members, ...records]
+    })
+    return results.slice(0, 6)
+  }, [groups, searchTerm])
+
+  useEffect(() => {
+    if (!popover) return
+    const dismiss = (event: MouseEvent) => {
+      if (event.target instanceof Element && !event.target.closest('[data-dashboard-popover]')) setPopover(null)
+    }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setPopover(null) }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape) }
+  }, [popover])
+
+  const openProfile = () => { setProfileName(user?.displayName ?? ''); setProfileMessage(''); setProfileMessageIsError(false); setShowProfile(true); setPopover(null) }
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setProfileBusy(true); setProfileMessage(''); setProfileMessageIsError(false)
+    try { await updateDisplayName(profileName); setProfileMessage('Your display name has been updated.') }
+    catch (err) { setProfileMessage(err instanceof Error ? err.message : 'Could not update your profile.'); setProfileMessageIsError(true) }
+    finally { setProfileBusy(false) }
+  }
+  const sendPasswordReset = async () => {
+    if (!user?.email) { setProfileMessage('There is no email address on this account.'); setProfileMessageIsError(true); return }
+    setProfileBusy(true); setProfileMessage(''); setProfileMessageIsError(false)
+    try { await resetPassword(user.email); setProfileMessage(`Password reset instructions sent to ${user.email}.`) }
+    catch (err) { setProfileMessage(err instanceof Error ? err.message : 'Could not send the reset email.'); setProfileMessageIsError(true) }
+    finally { setProfileBusy(false) }
+  }
 
   const submitGroup = async (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly' }) => {
     setBusy(true); setError('')
@@ -87,12 +133,15 @@ export function Dashboard() {
       <div className="workspace-label">ACCOUNT</div>
       <nav className="side-nav">
         <a className="side-link" href="#wallet"><WalletCards size={18} />Bitcoin wallet <span className={`nav-dot${wallet ? ' connected' : ''}`} /></a>
-        <a className="side-link" href="#settings"><Settings2 size={18} />Account</a>
+        <button type="button" className="side-link" onClick={openProfile}><Settings2 size={18} />Account</button>
         <a className="side-link" href="#help"><CircleHelp size={18} />Help center</a>
       </nav>
       <div className="sidebar-bottom">
         <div className="help-card" id="help"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Only your account can view records in this version.</span><a href="/privacy">Security overview <ArrowRight size={13} /></a></div>
-        <button id="settings" className="profile-row" onClick={() => void signOutUser()}><div className="avatar">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</div><span className="profile-copy"><b>{user?.displayName || 'Member'}</b><small>{user?.email}</small></span><LogOut size={16} /></button>
+        <div className="sidebar-profile-anchor" data-dashboard-popover>
+          <button className="profile-row" onClick={() => setPopover(popover === 'profile-sidebar' ? null : 'profile-sidebar')} aria-expanded={popover === 'profile-sidebar'} aria-haspopup="menu"><div className="avatar">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</div><span className="profile-copy"><b>{user?.displayName || 'Member'}</b><small>{user?.email}</small></span><ChevronDown size={16} /></button>
+          {popover === 'profile-sidebar' && <AccountMenu userName={user?.displayName || 'Member'} email={user?.email ?? ''} onEdit={openProfile} onReset={() => { setPopover(null); openProfile(); void sendPasswordReset() }} onSignOut={() => void signOutUser()} placement="sidebar" />}
+        </div>
       </div>
     </aside>
     {mobileNav && <button className="nav-scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation" />}
@@ -100,7 +149,21 @@ export function Dashboard() {
       <header className="topbar">
         <button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>Overview</b></div>
-        <div className="top-actions"><button className="top-icon" aria-label="Search"><Search size={18} /></button><button className="top-icon notification" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-divider" /><div className="top-user">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</div></div>
+        <div className="top-actions">
+          <div className="popover-anchor" data-dashboard-popover>
+            <button className="top-icon" aria-label="Search circles and records" aria-expanded={popover === 'search'} onClick={() => setPopover(popover === 'search' ? null : 'search')}><Search size={18} /></button>
+            {popover === 'search' && <div className="dashboard-popover search-popover"><label className="search-field"><Search size={15} /><input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search circles or members" aria-label="Search circles, members, and records" /><button onClick={() => { setSearchTerm(''); setPopover(null) }} aria-label="Close search"><X size={15} /></button></label><div className="popover-heading">{searchTerm.trim() ? 'MATCHING RECORDS' : 'YOUR CIRCLES'}</div>{searchResults.length ? <div className="search-results">{searchResults.map((result) => <button key={result.key} onClick={() => { setPopover(null); document.getElementById('circles')?.scrollIntoView({ behavior: 'smooth' }) }}><span><b>{result.title}</b><small>{result.detail}</small></span><ArrowRight size={14} /></button>)}</div> : <p className="popover-empty">{loading ? 'Loading your records…' : searchTerm.trim() ? 'No circles or records match that search.' : 'Create a circle to make it searchable here.'}</p>}</div>}
+          </div>
+          <div className="popover-anchor" data-dashboard-popover>
+            <button className="top-icon notification" aria-label="Recent activity" aria-expanded={popover === 'activity'} onClick={() => setPopover(popover === 'activity' ? null : 'activity')}><Bell size={18} />{contributions.length > 0 && <i />}</button>
+            {popover === 'activity' && <div className="dashboard-popover activity-popover"><div className="popover-title"><span>Recent activity</span><button onClick={() => setPopover(null)} aria-label="Close activity"><X size={15} /></button></div>{contributions.length ? <div className="notification-list">{contributions.slice(0, 4).map((item) => <div className="notification-row" key={item.id}><span className="notification-dot"><Coins size={14} /></span><span><b>{item.memberName} · {formatXof(item.amountXof)}</b><small>{item.groupName} · {formatDate(item.createdAt)}</small></span></div>)}</div> : <div className="popover-empty"><b>You’re all caught up.</b><span>Contribution entries you add will appear here.</span></div>}<button className="popover-footer-link" onClick={() => { setPopover(null); document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' }) }}>View contribution records <ArrowRight size={14} /></button></div>}
+          </div>
+          <div className="top-divider" />
+          <div className="popover-anchor" data-dashboard-popover>
+            <button className="top-user" onClick={() => setPopover(popover === 'profile-top' ? null : 'profile-top')} aria-label="Open profile menu" aria-expanded={popover === 'profile-top'} aria-haspopup="menu">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</button>
+            {popover === 'profile-top' && <AccountMenu userName={user?.displayName || 'Member'} email={user?.email ?? ''} onEdit={openProfile} onReset={() => { setPopover(null); openProfile(); void sendPasswordReset() }} onSignOut={() => void signOutUser()} placement="top" />}
+          </div>
+        </div>
       </header>
       <div className="content-wrap">
         <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>
@@ -135,12 +198,22 @@ export function Dashboard() {
     {showGroup && <Modal title="Create a circle" subtitle="Set the contribution rhythm for your group." close={() => setShowGroup(false)}><GroupForm submit={submitGroup} busy={busy} /></Modal>}
     {showMember && <Modal title="Add a member" subtitle="Add a person to this circle’s private records." close={() => setShowMember(null)}><MemberForm busy={busy} submit={(name) => void submitMember(showMember, name)} /></Modal>}
     {showContribution && <Modal title="Record a contribution" subtitle="Add an XOF contribution to the circle ledger." close={() => setShowContribution(null)}><ContributionForm group={groups.find((item) => item.id === showContribution)} busy={busy} submit={(memberId, amount, note) => void submitContribution(showContribution, memberId, amount, note)} /></Modal>}
+    {showProfile && <Modal title="Profile and account" subtitle="Manage how your name appears in TontineKit." close={() => setShowProfile(false)}><form className="modal-form" onSubmit={(event) => void saveProfile(event)}><label>Display name<input value={profileName} onChange={(event) => setProfileName(event.target.value)} placeholder="Your name" minLength={2} maxLength={80} required /></label><label>Email address<input value={user?.email ?? ''} readOnly /></label>{profileMessage && <div className={`form-message ${profileMessageIsError ? 'error' : 'success'}`} role={profileMessageIsError ? 'alert' : 'status'}>{profileMessage}</div>}<button className="primary-button" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save profile'} <ArrowRight size={16} /></button><button className="profile-reset-button" type="button" onClick={() => void sendPasswordReset()} disabled={profileBusy}>{profileBusy ? 'Please wait…' : 'Send password reset email'}</button></form></Modal>}
   </div>
 }
 
 function CircleRow({ group, onMembers, onContribution }: { group: Circle; onMembers: () => void; onContribution: () => void }) {
   const initials = group.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   return <article className="circle-row"><div className="circle-mark">{initials || 'TC'}</div><div className="circle-main"><div className="circle-title-line"><h3>{group.name}</h3><span className="status-pill"><i />Active</span></div><p>{formatXof(group.contributionXof)} / {group.frequency === 'weekly' ? 'week' : 'month'} <span>·</span> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}</p></div><div className="circle-total"><small>RECORDED</small><b>{formatXof(group.totalXof)}</b></div><div className="circle-actions"><button onClick={onMembers}><Users size={15} /> Members</button><button onClick={onContribution}><Plus size={15} /> Record</button></div></article>
+}
+
+function AccountMenu({ userName, email, onEdit, onReset, onSignOut, placement }: { userName: string; email: string; onEdit: () => void; onReset: () => void; onSignOut: () => void; placement: 'top' | 'sidebar' }) {
+  return <div className={`dashboard-popover profile-popover profile-popover-${placement}`} role="menu" aria-label="Profile options">
+    <div className="profile-popover-person"><div className="avatar">{userName.slice(0, 1).toUpperCase()}</div><span><b>{userName}</b><small>{email}</small></span></div>
+    <button role="menuitem" onClick={onEdit}><Settings2 size={15} /><span>Profile and account</span><ArrowRight size={13} /></button>
+    <button role="menuitem" onClick={onReset}><Mail size={15} /><span>Password reset</span><ArrowRight size={13} /></button>
+    <button role="menuitem" className="profile-signout" onClick={onSignOut}><LogOut size={15} /><span>Sign out</span></button>
+  </div>
 }
 
 function Modal({ title, subtitle, close, children }: { title: string; subtitle: string; close: () => void; children: ReactNode }) {

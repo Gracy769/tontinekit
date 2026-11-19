@@ -19,6 +19,7 @@ type AuthValue = {
   signUp: (name: string, email: string, password: string) => Promise<void>
   signInWithGoogle: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
+  updateDisplayName: (name: string) => Promise<void>
   signOutUser: () => Promise<void>
 }
 
@@ -27,6 +28,7 @@ const AuthContext = createContext<AuthValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileRevision, setProfileRevision] = useState(0)
 
   useEffect(() => {
     if (!auth) {
@@ -60,10 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!auth) throw new Error('Firebase Authentication is not configured yet.')
       await sendPasswordResetEmail(auth, email)
     },
+    updateDisplayName: async (name) => {
+      if (!user) throw new Error('Sign in again before changing your profile.')
+      await updateProfile(user, { displayName: name.trim() })
+      setProfileRevision((revision) => revision + 1)
+    },
     signOutUser: async () => {
       if (auth) await signOut(auth)
     },
-  }), [user, loading])
+  }), [user, loading, profileRevision])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
