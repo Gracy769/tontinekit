@@ -4,6 +4,9 @@ Clear, private records for community savings circles.
 
 TontineKit helps a circle organizer keep contribution schedules, member records, and a shared ledger in one place. The interface is designed for a quick, low-friction workflow on a phone or laptop.
 
+**Current build:** [tontinekit.graceperez769.workers.dev](https://tontinekit.graceperez769.workers.dev)  
+The wallet integration is configured for Bitcoin Signet. Contribution entries are XOF records and are not Bitcoin transfers.
+
 ## What works in this MVP
 
 - Firebase email/password sign-up, sign-in, password reset, and Google sign-in.
