@@ -1,6 +1,9 @@
 import { neon } from '@neondatabase/serverless'
 import { jwtVerify, createRemoteJWKSet } from 'jose'
 import { BIP322 } from '@arkade-os/sdk'
+import { base64 } from '@scure/base'
+import { Transaction } from '@scure/btc-signer/transaction.js'
+import { RawWitness } from '@scure/btc-signer/script.js'
 
 interface Env {
   DATABASE_URL?: string
@@ -113,8 +116,27 @@ export default {
         if (!challengeId || !address || signature.length < 40 || signature.length > 3000) return fail('The wallet proof is incomplete.', 400)
         const rows = await sql`SELECT message FROM wallet_challenges WHERE id = ${challengeId} AND user_uid = ${uid} AND address = ${address} AND used_at IS NULL AND expires_at > NOW() LIMIT 1`
         if (!rows.length) return fail('This verification request expired. Start again.', 400)
-        const rawSignature = signature.startsWith('smp') ? signature.slice(3) : signature
-        const verified = BIP322.verify(rows[0].message, rawSignature, address, 'signet')
+        let simpleSignature = signature
+        try {
+          if (signature.startsWith('smp')) {
+            simpleSignature = signature.slice(3)
+          } else if (signature.startsWith('ful')) {
+            // Leather returns BIP-322 full signatures: a serialized to_sign
+            // transaction. Extract its witness, then verify that witness
+            // against our exact challenge with the BIP-322 verifier.
+            const signedTx = Transaction.fromRaw(base64.decode(signature.slice(3)))
+            if (signedTx.inputsLength !== 1) return fail('The wallet returned an unsupported signature format.', 400)
+            const witness = signedTx.getInput(0).finalScriptWitness
+            if (!witness?.length) return fail('The wallet returned an incomplete signature.', 400)
+            simpleSignature = base64.encode(RawWitness.encode(witness))
+          } else {
+            // BIP-322 permits older signers to omit the `smp` prefix.
+            simpleSignature = signature
+          }
+        } catch {
+          return fail('The wallet returned a malformed signature.', 400)
+        }
+        const verified = BIP322.verify(rows[0].message, simpleSignature, address, 'signet')
         if (!verified) return fail('The wallet signature could not be verified.', 401)
         const consumed = await sql`UPDATE wallet_challenges SET used_at = NOW() WHERE id = ${challengeId} AND user_uid = ${uid} AND address = ${address} AND used_at IS NULL AND expires_at > NOW() RETURNING id`
         if (!consumed.length) return fail('This verification request has already been used.', 409)
