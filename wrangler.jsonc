@@ -10,6 +10,7 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "BITCOIN_NETWORK": "signet"
+    "BITCOIN_NETWORK": "signet",
+    "FIREBASE_PROJECT_ID": "tontinekit"
   }
 }
