@@ -26,7 +26,7 @@ The contribution ledger records amounts in XOF. TontineKit does not send those c
 
 1. Install Node.js 22.18 or newer.
 2. Copy `.env.example` to `.env.local` and fill in the **new Firebase project's web app configuration**.
-3. Create a **new Neon project** and apply [`migrations/0001_initial.sql`](migrations/0001_initial.sql) using its direct database connection string.
+3. A fresh Neon project named `tontinekit` is provisioned in `aws-ap-southeast-1`. Apply [`migrations/0001_initial.sql`](migrations/0001_initial.sql) to its database with `npm run db:migrate`.
 4. Create `.dev.vars` with:
 
    ```dotenv
@@ -41,7 +41,7 @@ The contribution ledger records amounts in XOF. TontineKit does not send those c
    npm run dev
    ```
 
-Use a pooled Neon connection string for Worker requests. Use the direct connection string for the migration. `.env.local`, `.dev.vars`, and all secret files are ignored by Git.
+Use the pooled Neon connection string for Worker requests and the HTTPS serverless driver used by the migration command. `.env.local`, `.dev.vars`, and all secret files are ignored by Git.
 
 ## Fresh project setup
 
