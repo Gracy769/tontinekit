@@ -21,6 +21,7 @@ export function Dashboard() {
   const [showGroup, setShowGroup] = useState(false)
   const [showMember, setShowMember] = useState<string | null>(null)
   const [showContribution, setShowContribution] = useState<string | null>(null)
+  const [showRotation, setShowRotation] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [walletBusy, setWalletBusy] = useState(false)
@@ -120,9 +121,12 @@ export function Dashboard() {
       const address = addresses.result?.addresses?.find((item) => item.symbol === 'BTC')?.address ?? addresses.result?.addresses?.[0]?.address
       if (!address) throw new Error('Leather did not return a Bitcoin address.')
       const { challengeId, message } = await api.walletChallenge(address)
-      const signed = await provider.request('signMessage', { message, network: 'signet', paymentType: 'p2wpkh' }) as { result?: { signature?: string } }
+      const signed = await provider.request('signMessage', { message, network: 'signet', paymentType: 'p2wpkh', type: 'bip322' }) as { result?: { signature?: string; address?: string; message?: string } }
       const signature = signed.result?.signature
       if (!signature) throw new Error('The wallet did not return a signature.')
+      const signedAddress = signed.result?.address
+      if (signedAddress && signedAddress.toLowerCase() !== address.toLowerCase()) throw new Error(`Leather signed ${shortAddress(signedAddress)}, but the challenge was for ${shortAddress(address)}. Select that Signet address in Leather and retry.`)
+      if (signed.result?.message && signed.result.message !== message) throw new Error('Leather signed a different message. Please try again.')
       const linked = await api.verifyWallet({ challengeId, address, signature })
       setWallet(linked)
     } catch (err) { setError(err instanceof Error ? err.message : 'Wallet authentication did not complete.') }
@@ -190,7 +194,7 @@ export function Dashboard() {
         <section className="dashboard-grid">
           <div className="section-card circles-card" id="circles">
             <div className="card-heading"><div><h2>Your circles</h2><p>Manage contributions and member records.</p></div><button className="text-button" onClick={() => setShowGroup(true)}>Create a circle <ArrowRight size={15} /></button></div>
-            {loading ? <div className="loading-state">Loading your circles…</div> : groups.length ? <div className="circle-list">{groups.slice(0, 3).map((group) => <CircleRow key={group.id} group={group} onMembers={() => setShowMember(group.id)} onContribution={() => setShowContribution(group.id)} />)}</div> : <div className="empty-state"><div className="empty-illustration"><div className="empty-circle"><Users size={25} /></div><span className="empty-spark">✳</span><span className="empty-line one" /><span className="empty-line two" /></div><strong>Your first circle starts here</strong><p>Create a group to organize contributions, keep clear records, and stay in sync.</p><button className="outline-button" onClick={() => setShowGroup(true)}><Plus size={16} /> Create a circle</button></div>}
+            {loading ? <div className="loading-state">Loading your circles…</div> : groups.length ? <div className="circle-list">{groups.slice(0, 3).map((group) => <CircleRow key={group.id} group={group} onMembers={() => setShowMember(group.id)} onContribution={() => setShowContribution(group.id)} onRotation={() => setShowRotation(group.id)} />)}</div> : <div className="empty-state"><div className="empty-illustration"><div className="empty-circle"><Users size={25} /></div><span className="empty-spark">✳</span><span className="empty-line one" /><span className="empty-line two" /></div><strong>Your first circle starts here</strong><p>Create a group to organize contributions, keep clear records, and stay in sync.</p><button className="outline-button" onClick={() => setShowGroup(true)}><Plus size={16} /> Create a circle</button></div>}
           </div>
           <div className="section-card wallet-card" id="wallet">
             <div className="card-heading"><div><h2>Bitcoin identity</h2><p>Link a Signet wallet to verify ownership.</p></div><span className="network-badge"><i />SIGNET</span></div>
@@ -209,13 +213,30 @@ export function Dashboard() {
     {showGroup && <Modal title="Create a circle" subtitle="Set the contribution rhythm for your group." close={() => setShowGroup(false)}><GroupForm submit={submitGroup} busy={busy} /></Modal>}
     {showMember && <Modal title="Add a member" subtitle="Add a person to this circle’s private records." close={() => setShowMember(null)}><MemberForm busy={busy} submit={(name) => void submitMember(showMember, name)} /></Modal>}
     {showContribution && <Modal title="Record a contribution" subtitle="Add an XOF contribution to the circle ledger." close={() => setShowContribution(null)}><ContributionForm group={groups.find((item) => item.id === showContribution)} busy={busy} submit={(memberId, amount, note) => void submitContribution(showContribution, memberId, amount, note)} /></Modal>}
+    {showRotation && <Modal title="Payout rotation" subtitle="A planning view based on the member order in this circle." close={() => setShowRotation(null)}><RotationPlan group={groups.find((item) => item.id === showRotation)} /></Modal>}
     {showProfile && <Modal title="Profile and account" subtitle="Manage how your name appears in TontineKit." close={() => setShowProfile(false)}><form className="modal-form" onSubmit={(event) => void saveProfile(event)}><label>Display name<input value={profileName} onChange={(event) => setProfileName(event.target.value)} placeholder="Your name" minLength={2} maxLength={80} required /></label><label>Email address<input value={user?.email ?? ''} readOnly /></label>{profileMessage && <div className={`form-message ${profileMessageIsError ? 'error' : 'success'}`} role={profileMessageIsError ? 'alert' : 'status'}>{profileMessage}</div>}<button className="primary-button" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save profile'} <ArrowRight size={16} /></button><button className="profile-reset-button" type="button" onClick={() => void sendPasswordReset()} disabled={profileBusy}>{profileBusy ? 'Please wait…' : 'Send password reset email'}</button></form></Modal>}
   </div>
 }
 
-function CircleRow({ group, onMembers, onContribution }: { group: Circle; onMembers: () => void; onContribution: () => void }) {
+function CircleRow({ group, onMembers, onContribution, onRotation }: { group: Circle; onMembers: () => void; onContribution: () => void; onRotation: () => void }) {
   const initials = group.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-  return <article className="circle-row"><div className="circle-mark">{initials || 'TC'}</div><div className="circle-main"><div className="circle-title-line"><h3>{group.name}</h3><span className="status-pill"><i />Active</span></div><p>{formatXof(group.contributionXof)} / {group.frequency === 'weekly' ? 'week' : 'month'} <span>·</span> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}</p></div><div className="circle-total"><small>RECORDED</small><b>{formatXof(group.totalXof)}</b></div><div className="circle-actions"><button onClick={onMembers}><Users size={15} /> Members</button><button onClick={onContribution}><Plus size={15} /> Record</button></div></article>
+  const cycleStart = new Date()
+  if (group.frequency === 'monthly') { cycleStart.setDate(1); cycleStart.setHours(0, 0, 0, 0) }
+  else { cycleStart.setDate(cycleStart.getDate() - ((cycleStart.getDay() + 6) % 7)); cycleStart.setHours(0, 0, 0, 0) }
+  const recordedThisCycle = new Set(group.recentContributions.filter((item) => new Date(item.createdAt) >= cycleStart).map((item) => item.memberId)).size
+  return <article className="circle-row"><div className="circle-mark">{initials || 'TC'}</div><div className="circle-main"><div className="circle-title-line"><h3>{group.name}</h3><span className="status-pill"><i />Active</span></div><p>{formatXof(group.contributionXof)} / {group.frequency === 'weekly' ? 'week' : 'month'} <span>·</span> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}</p><small className="cycle-progress">This {group.frequency === 'weekly' ? 'week' : 'month'}: {recordedThisCycle} of {group.memberCount} contributions recorded</small></div><div className="circle-total"><small>RECORDED</small><b>{formatXof(group.totalXof)}</b></div><div className="circle-actions"><button onClick={onMembers}><Users size={15} /> Members</button><button onClick={onContribution}><Plus size={15} /> Record</button><button onClick={onRotation}><Clock3 size={15} /> Plan rotation</button></div></article>
+}
+
+function RotationPlan({ group }: { group?: Circle }) {
+  if (!group) return <div className="form-hint">Circle not found. Close this window and try again.</div>
+  const pool = group.contributionXof * group.memberCount
+  const nextCycle = (index: number) => {
+    const date = new Date()
+    if (group.frequency === 'weekly') date.setDate(date.getDate() + (index + 1) * 7)
+    else date.setMonth(date.getMonth() + index + 1)
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  }
+  return <div className="rotation-plan"><div className="rotation-summary"><span>Estimated pool per round</span><strong>{formatXof(pool)}</strong><small>{group.memberCount} members × {formatXof(group.contributionXof)} each</small></div>{group.members.length ? <ol>{group.members.map((member, index) => <li key={member.id}><span className="rotation-number">{String(index + 1).padStart(2, '0')}</span><span><b>{member.displayName}</b><small>Planned turn {nextCycle(index)}</small></span></li>)}</ol> : <div className="form-hint">Add members to preview the payout order.</div>}<p className="rotation-note">Planning estimate only. It does not move money or record a payout. Edit the member list to change the order.</p></div>
 }
 
 function AccountMenu({ userName, email, onEdit, onReset, onSignOut, placement }: { userName: string; email: string; onEdit: () => void; onReset: () => void; onSignOut: () => void; placement: 'top' | 'sidebar' }) {

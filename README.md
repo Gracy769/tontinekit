@@ -13,9 +13,36 @@ The wallet integration is configured for Bitcoin Signet. Contribution entries ar
 - Private circles with weekly or monthly XOF contribution schedules.
 - Member records and contribution entries, with totals and CSV export.
 - Bitcoin Signet wallet linking through Leather Wallet. A short-lived, one-time challenge is signed and verified with BIP-322 before the address is linked to the signed-in account.
+- Current-cycle contribution progress and a payout rotation planner with estimated pool size and turn dates.
 - Cloudflare Workers hosting and API; Neon Postgres stores circle records.
 
 The contribution ledger records amounts in XOF. TontineKit does not send those contributions as Bitcoin. Wallet linking is a signature check only and does not create a transaction or incur a network fee. Any Signet coins have no real-world value.
+
+## Demo and submission
+
+Follow [`DEMO.md`](DEMO.md) for sample records, a click-by-click walkthrough, and a timed three-minute video outline. It also lists the product limits to disclose in a pitch. The cycle count and payout rotation are planning tools; neither confirms a payment nor moves funds.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Organizer in browser] -->|Firebase ID token| W[Cloudflare Worker API]
+  U -->|Sign BIP-322 message| L[Leather Wallet]
+  L -->|Signature response| U
+  U -->|Challenge and signature| W
+  W -->|Owner-scoped SQL| N[(Neon Postgres)]
+  U -->|Firebase Auth| F[Firebase Authentication]
+```
+
+The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes circle queries to that UID, and connects to Neon with a server-only database secret. Leather signs a one-time Bitcoin Signet message; the app does not request a transaction signature. XOF contribution records stay off-chain.
+
+## Current constraints and next iteration
+
+- Only the organizer has an account and can see that organizer's circle records. Shared member access and automated reminders are not implemented.
+- Contribution records are manually entered and do not prove a cash or mobile-money payment.
+- Rotation dates and pool values are estimates based on the member order and circle schedule; there is no payout execution.
+- Signet wallet proof links a Bitcoin address but does not establish a balance or transaction history.
+- Next, measure time spent reconciling a circle's records and the rate of missing or duplicate entries with consenting organizers, then prioritize shared confirmation and reminder flows.
 
 ## Stack
 
