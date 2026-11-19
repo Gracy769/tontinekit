@@ -1,4 +1,7 @@
-.side-link[type=button]{border:0;width:100%;text-align:left;background:transparent;font:inherit;cursor:pointer}
+.side-link[type=button]{border:0;width:100%;text-align:left;background:transparent;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.side-link[type=button]:hover{color:#24344d;background:#f7f8fa}
+.side-link[type=button].active{background:#edf2fb;color:#204b9c;font-weight:700}
+.side-link[type=button].active svg{color:#2456c8}
 .popover-anchor,.sidebar-profile-anchor{position:relative}
 .top-actions .top-user{border:0;padding:0;cursor:pointer;box-shadow:0 0 0 1px #e9e4d4}
 .top-actions .top-user:hover,.top-actions .top-user[aria-expanded=true]{box-shadow:0 0 0 3px #2456c82a}

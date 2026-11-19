@@ -5,10 +5,12 @@ import type { Circle, Contribution } from '../lib/api'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
+import { Link } from 'react-router-dom'
 import './Interactions.css'
 
 type WalletState = { address: string; network: 'signet' }
 type PopoverName = 'search' | 'activity' | 'profile-top' | 'profile-sidebar' | null
+type DashboardSection = 'overview' | 'circles' | 'activity' | 'wallet'
 
 export function Dashboard() {
   const { user, signOutUser, updateDisplayName, resetPassword } = useAuth()
@@ -29,6 +31,7 @@ export function Dashboard() {
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
   const [profileMessageIsError, setProfileMessageIsError] = useState(false)
+  const [activeSection, setActiveSection] = useState<DashboardSection>('overview')
 
   const refresh = useCallback(async () => {
     setError('')
@@ -79,6 +82,14 @@ export function Dashboard() {
     finally { setProfileBusy(false) }
   }
 
+  const scrollToSection = (section: DashboardSection) => {
+    setActiveSection(section)
+    setMobileNav(false)
+    setPopover(null)
+    document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.history.replaceState(null, '', `${window.location.pathname}#${section}`)
+  }
+
   const submitGroup = async (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly' }) => {
     setBusy(true); setError('')
     try { await api.createGroup(data); setShowGroup(false); await refresh() }
@@ -125,19 +136,19 @@ export function Dashboard() {
       <div className="sidebar-brand"><Brand /><button className="nav-close" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18} /></button></div>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="side-nav">
-        <a className="side-link active" href="#overview"><LayoutDashboard size={18} />Overview</a>
-        <a className="side-link" href="#circles"><Users size={18} />My circles</a>
-        <a className="side-link" href="#activity"><Clock3 size={18} />Activity</a>
+        <button type="button" className={`side-link${activeSection === 'overview' ? ' active' : ''}`} onClick={() => scrollToSection('overview')}><LayoutDashboard size={18} />Overview</button>
+        <button type="button" className={`side-link${activeSection === 'circles' ? ' active' : ''}`} onClick={() => scrollToSection('circles')}><Users size={18} />My circles</button>
+        <button type="button" className={`side-link${activeSection === 'activity' ? ' active' : ''}`} onClick={() => scrollToSection('activity')}><Clock3 size={18} />Activity</button>
       </nav>
       <div className="side-separator" />
       <div className="workspace-label">ACCOUNT</div>
       <nav className="side-nav">
-        <a className="side-link" href="#wallet"><WalletCards size={18} />Bitcoin wallet <span className={`nav-dot${wallet ? ' connected' : ''}`} /></a>
+        <button type="button" className={`side-link${activeSection === 'wallet' ? ' active' : ''}`} onClick={() => scrollToSection('wallet')}><WalletCards size={18} />Bitcoin wallet <span className={`nav-dot${wallet ? ' connected' : ''}`} /></button>
         <button type="button" className="side-link" onClick={openProfile}><Settings2 size={18} />Account</button>
-        <a className="side-link" href="#help"><CircleHelp size={18} />Help center</a>
+        <Link className="side-link" to="/help" onClick={() => setMobileNav(false)}><CircleHelp size={18} />Help center</Link>
       </nav>
       <div className="sidebar-bottom">
-        <div className="help-card" id="help"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Only your account can view records in this version.</span><a href="/privacy">Security overview <ArrowRight size={13} /></a></div>
+        <div className="help-card"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Only your account can view records in this version.</span><Link to="/privacy">Security overview <ArrowRight size={13} /></Link></div>
         <div className="sidebar-profile-anchor" data-dashboard-popover>
           <button className="profile-row" onClick={() => setPopover(popover === 'profile-sidebar' ? null : 'profile-sidebar')} aria-expanded={popover === 'profile-sidebar'} aria-haspopup="menu"><div className="avatar">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</div><span className="profile-copy"><b>{user?.displayName || 'Member'}</b><small>{user?.email}</small></span><ChevronDown size={16} /></button>
           {popover === 'profile-sidebar' && <AccountMenu userName={user?.displayName || 'Member'} email={user?.email ?? ''} onEdit={openProfile} onReset={() => { setPopover(null); openProfile(); void sendPasswordReset() }} onSignOut={() => void signOutUser()} placement="sidebar" />}
