@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowRight, Bell, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, ChartNoAxesCombined, FileBarChart2, X } from 'lucide-react'
+import { ArrowRight, Bell, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, ChartNoAxesCombined, FileBarChart2, X, CalendarDays, CircleUserRound, History, Scale, FileUp } from 'lucide-react'
 import type { Circle, Contribution } from '../lib/api'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
@@ -10,14 +10,23 @@ import { AnalyticsPage } from './AnalyticsPage'
 import { ReportsPage } from './ReportsPage'
 import { BitcoinPage } from './BitcoinPage'
 import './Interactions.css'
+import { CyclesPage } from './CyclesPage'
+import { ImportPage } from './ImportPage'
+import { RulesPage } from './RulesPage'
+import { MemberCirclesPage } from './MemberCirclesPage'
+import { AuditPage } from './AuditPage'
+import { ReceiptPage } from './ReceiptPage'
+import { useI18n } from '../i18n/I18nContext'
+import { cacheCircles, draftCount, readCachedCircles, recordContribution, syncDrafts } from '../lib/offline'
 
 type PopoverName = 'search' | 'activity' | 'profile-top' | 'profile-sidebar' | null
 export function Dashboard() {
   const { user, signOutUser, updateDisplayName, resetPassword } = useAuth()
+  const { locale, setLocale, t } = useI18n()
   const [groups, setGroups] = useState<Circle[]>([])
   const location = useLocation()
   const navigate = useNavigate()
-  const page = location.pathname.split('/').filter(Boolean).at(-1) ?? 'app'
+  const page = location.pathname.includes('/receipt/') ? 'receipt' : location.pathname.split('/').filter(Boolean).at(-1) ?? 'app'
   const isBitcoinPage = page === 'bitcoin' || page === 'wallet'
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -34,14 +43,25 @@ export function Dashboard() {
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
   const [profileMessageIsError, setProfileMessageIsError] = useState(false)
+  const [pendingDrafts, setPendingDrafts] = useState(0)
+  const [isOnline, setIsOnline] = useState(navigator.onLine)
 
   const refresh = useCallback(async () => {
     setError('')
-    try { setGroups((await api.groups()).groups) }
-    catch (err) { setError(err instanceof Error ? err.message : 'Could not load your circles.') }
+    try { const next = (await api.groups()).groups; setGroups(next); if (user) cacheCircles(user.uid, next) }
+    catch (err) { const cached = user ? readCachedCircles(user.uid) : []; setGroups(cached); if (!cached.length) setError(err instanceof Error ? err.message : 'Could not load your circles.') }
     finally { setLoading(false) }
-  }, [])
+  }, [user])
   useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    if (!user) return
+    const update = () => setPendingDrafts(draftCount(user.uid))
+    update(); window.addEventListener('tontinekit-offline-change', update)
+    const online = () => { void syncDrafts(user.uid).then((count) => { update(); if (count) void refresh() }) }
+    const offline = () => setIsOnline(false); const backOnline = () => { setIsOnline(true); online() }
+    window.addEventListener('offline', offline); window.addEventListener('online', backOnline)
+    return () => { window.removeEventListener('tontinekit-offline-change', update); window.removeEventListener('offline', offline); window.removeEventListener('online', backOnline) }
+  }, [user, refresh])
 
   const totals = useMemo(() => groups.reduce((acc, group) => ({ total: acc.total + group.totalXof, members: acc.members + group.memberCount }), { total: 0, members: 0 }), [groups])
   const contributions = useMemo(() => groups.flatMap((group) => group.recentContributions.map((item) => ({ ...item, groupName: group.name }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6), [groups])
@@ -83,7 +103,7 @@ export function Dashboard() {
     finally { setProfileBusy(false) }
   }
 
-  const submitGroup = async (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly' }) => {
+  const submitGroup = async (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number }) => {
     setBusy(true); setError('')
     try { await api.createGroup(data); setShowGroup(false); await refresh() }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not create the circle.') }
@@ -99,30 +119,35 @@ export function Dashboard() {
 
   const submitContribution = async (groupId: string, memberId: string, amount: number, note: string) => {
     setBusy(true)
-    try { await api.addContribution(groupId, memberId, amount, note); setShowContribution(null); await refresh() }
+    try { const result = await recordContribution(user!.uid, groupId, { memberId, amountXof: amount, note, clientRequestId: crypto.randomUUID() }); setShowContribution(null); if (result.queued) setError('Saved on this device. It will sync when you are back online.'); await refresh() }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not record the contribution.') }
     finally { setBusy(false) }
   }
 
-  const title = ({ app: 'Overview', circles: 'My circles', activity: 'Activity', analytics: 'Analytics', reports: 'Reports', bitcoin: 'Signet payments', wallet: 'Signet payments' } as Record<string, string>)[page] ?? 'Overview'
+  const title = ({ app: 'Overview', circles: 'My circles', activity: 'Activity', analytics: 'Analytics', reports: 'Reports', cycles: 'Cycles', memberships: 'My memberships', audit: 'History', import: 'Import ledger', rules: 'Rules & payout order', receipt: 'Contribution receipt', bitcoin: 'Signet payments', wallet: 'Signet payments' } as Record<string, string>)[page] ?? 'Overview'
 
   return <div className="app-frame">
     <aside className={`sidebar${mobileNav ? ' open' : ''}`}>
       <div className="sidebar-brand"><Brand /><button className="nav-close" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18} /></button></div>
-      <div className="workspace-label">WORKSPACE</div>
+      <div className="workspace-label">{t('workspace')}</div>
       <nav className="side-nav">
-        <Link className={`side-link${page === 'app' ? ' active' : ''}`} to="/app" onClick={() => setMobileNav(false)}><LayoutDashboard size={18} />Overview</Link>
-        <Link className={`side-link${page === 'circles' ? ' active' : ''}`} to="/app/circles" onClick={() => setMobileNav(false)}><Users size={18} />My circles</Link>
-        <Link className={`side-link${page === 'activity' ? ' active' : ''}`} to="/app/activity" onClick={() => setMobileNav(false)}><Clock3 size={18} />Activity</Link>
-        <Link className={`side-link${page === 'analytics' ? ' active' : ''}`} to="/app/analytics" onClick={() => setMobileNav(false)}><ChartNoAxesCombined size={18} />Analytics</Link>
-        <Link className={`side-link${page === 'reports' ? ' active' : ''}`} to="/app/reports" onClick={() => setMobileNav(false)}><FileBarChart2 size={18} />Reports</Link>
+        <Link className={`side-link${page === 'app' ? ' active' : ''}`} to="/app" onClick={() => setMobileNav(false)}><LayoutDashboard size={18} />{t('nav.overview')}</Link>
+        <Link className={`side-link${page === 'circles' ? ' active' : ''}`} to="/app/circles" onClick={() => setMobileNav(false)}><Users size={18} />{t('nav.circles')}</Link>
+        <Link className={`side-link${page === 'activity' ? ' active' : ''}`} to="/app/activity" onClick={() => setMobileNav(false)}><Clock3 size={18} />{t('nav.activity')}</Link>
+        <Link className={`side-link${page === 'analytics' ? ' active' : ''}`} to="/app/analytics" onClick={() => setMobileNav(false)}><ChartNoAxesCombined size={18} />{t('nav.analytics')}</Link>
+        <Link className={`side-link${page === 'reports' ? ' active' : ''}`} to="/app/reports" onClick={() => setMobileNav(false)}><FileBarChart2 size={18} />{t('nav.reports')}</Link>
+        <Link className={`side-link${page === 'cycles' ? ' active' : ''}`} to="/app/cycles" onClick={() => setMobileNav(false)}><CalendarDays size={18} />{t('nav.cycles')}</Link>
+        <Link className={`side-link${page === 'memberships' ? ' active' : ''}`} to="/app/memberships" onClick={() => setMobileNav(false)}><CircleUserRound size={18} />{t('nav.memberships')}</Link>
+        <Link className={`side-link${page === 'audit' ? ' active' : ''}`} to="/app/audit" onClick={() => setMobileNav(false)}><History size={18} />{t('nav.audit')}</Link>
+        <Link className={`side-link${page === 'import' ? ' active' : ''}`} to="/app/import" onClick={() => setMobileNav(false)}><FileUp size={18} />{t('nav.import')}</Link>
+        <Link className={`side-link${page === 'rules' ? ' active' : ''}`} to="/app/rules" onClick={() => setMobileNav(false)}><Scale size={18} />{t('nav.rules')}</Link>
       </nav>
       <div className="side-separator" />
-      <div className="workspace-label">ACCOUNT</div>
+      <div className="workspace-label">{t('account')}</div>
       <nav className="side-nav">
-        <Link className={`side-link${isBitcoinPage ? ' active' : ''}`} to="/app/bitcoin" onClick={() => setMobileNav(false)}><Coins size={18} />Signet payments</Link>
-        <button type="button" className="side-link" onClick={openProfile}><Settings2 size={18} />Account</button>
-        <Link className="side-link" to="/help" onClick={() => setMobileNav(false)}><CircleHelp size={18} />Help center</Link>
+        <Link className={`side-link${isBitcoinPage ? ' active' : ''}`} to="/app/bitcoin" onClick={() => setMobileNav(false)}><Coins size={18} />{t('nav.signet')}</Link>
+        <button type="button" className="side-link" onClick={openProfile}><Settings2 size={18} />{t('nav.account')}</button>
+        <Link className="side-link" to="/help" onClick={() => setMobileNav(false)}><CircleHelp size={18} />{t('nav.help')}</Link>
       </nav>
       <div className="sidebar-bottom">
         <div className="help-card"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Only your account can view records in this version.</span><Link to="/privacy">Security overview <ArrowRight size={13} /></Link></div>
@@ -138,6 +163,8 @@ export function Dashboard() {
         <button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button>
         <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><b>{title}</b></div>
         <div className="top-actions">
+          {pendingDrafts > 0 && <span className="draft-sync-indicator" title="Contribution drafts waiting to sync">{pendingDrafts} pending</span>}
+          <button className="top-icon language-toggle" onClick={() => setLocale(locale === 'en' ? 'fr' : 'en')} aria-label="Change language">{locale.toUpperCase()}</button>
           <div className="popover-anchor" data-dashboard-popover>
             <button className="top-icon" aria-label="Search circles and records" aria-expanded={popover === 'search'} onClick={() => setPopover(popover === 'search' ? null : 'search')}><Search size={18} /></button>
             {popover === 'search' && <div className="dashboard-popover search-popover"><label className="search-field"><Search size={15} /><input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search circles or members" aria-label="Search circles, members, and records" /><button onClick={() => { setSearchTerm(''); setPopover(null) }} aria-label="Close search"><X size={15} /></button></label><div className="popover-heading">{searchTerm.trim() ? 'MATCHING RECORDS' : 'YOUR CIRCLES'}</div>{searchResults.length ? <div className="search-results">{searchResults.map((result) => <button key={result.key} onClick={() => { setPopover(null); navigate(result.key.startsWith('record-') ? '/app/reports' : '/app/circles') }}><span><b>{result.title}</b><small>{result.detail}</small></span><ArrowRight size={14} /></button>)}</div> : <p className="popover-empty">{loading ? 'Loading your records…' : searchTerm.trim() ? 'No circles or records match that search.' : 'Create a circle to make it searchable here.'}</p>}</div>}
@@ -154,6 +181,7 @@ export function Dashboard() {
         </div>
       </header>
       <div className="content-wrap">
+        {!isOnline && <div className="offline-banner" role="status">Offline mode · cached circles are available. New contribution records will be saved on this device and synced when the connection returns.</div>}
         {page === 'app' && <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>}
         {['circles', 'activity'].includes(page) && <section className="welcome-row"><div><div className="eyebrow">YOUR SAVINGS WORKSPACE</div><h1>{title}</h1><p>{page === 'circles' ? 'Manage circles, members, contribution schedules, and rotation plans.' : 'Review the contribution timeline across your circles.'}</p></div>{page === 'circles' && <button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button>}</section>}
         {error && <div className="page-alert" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={16} /></button></div>}
@@ -161,6 +189,12 @@ export function Dashboard() {
         {page === 'analytics' && <AnalyticsPage />}
         {page === 'reports' && <ReportsPage />}
         {isBitcoinPage && <BitcoinPage />}
+        {page === 'cycles' && <CyclesPage />}
+        {page === 'memberships' && <MemberCirclesPage />}
+        {page === 'audit' && <AuditPage />}
+        {page === 'import' && <ImportPage />}
+        {page === 'rules' && <RulesPage />}
+        {page === 'receipt' && <ReceiptPage />}
 
         {page === 'app' && <section className="stat-grid">
           <article className="stat-card"><div className="stat-heading">Total recorded <span className="stat-icon sand"><Coins size={17} /></span></div><div className="stat-value">{formatXof(totals.total)}</div><div className="stat-foot"><span className="muted-dot" />Across your circles</div><div className="mini-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
@@ -184,7 +218,7 @@ export function Dashboard() {
       </div>
     </main>
     {showGroup && <Modal title="Create a circle" subtitle="Set the contribution rhythm for your group." close={() => setShowGroup(false)}><GroupForm submit={submitGroup} busy={busy} /></Modal>}
-    {showMember && <Modal title="Add a member" subtitle="Add a person to this circle’s private records." close={() => setShowMember(null)}><MemberForm busy={busy} submit={(name) => void submitMember(showMember, name)} /></Modal>}
+    {showMember && <Modal title="Manage circle members" subtitle="Add members and create private, expiring invitation links." close={() => setShowMember(null)}><MembersPanel group={groups.find((item) => item.id === showMember)} busy={busy} submit={(name) => void submitMember(showMember, name)} /></Modal>}
     {showContribution && <Modal title="Record a contribution" subtitle="Add an XOF contribution to the circle ledger." close={() => setShowContribution(null)}><ContributionForm group={groups.find((item) => item.id === showContribution)} busy={busy} submit={(memberId, amount, note) => void submitContribution(showContribution, memberId, amount, note)} /></Modal>}
     {showRotation && <Modal title="Payout rotation" subtitle="A planning view based on the member order in this circle." close={() => setShowRotation(null)}><RotationPlan group={groups.find((item) => item.id === showRotation)} /></Modal>}
     {showProfile && <Modal title="Profile and account" subtitle="Manage how your name appears in TontineKit." close={() => setShowProfile(false)}><form className="modal-form" onSubmit={(event) => void saveProfile(event)}><label>Display name<input value={profileName} onChange={(event) => setProfileName(event.target.value)} placeholder="Your name" minLength={2} maxLength={80} required /></label><label>Email address<input value={user?.email ?? ''} readOnly /></label>{profileMessage && <div className={`form-message ${profileMessageIsError ? 'error' : 'success'}`} role={profileMessageIsError ? 'alert' : 'status'}>{profileMessage}</div>}<button className="primary-button" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save profile'} <ArrowRight size={16} /></button><button className="profile-reset-button" type="button" onClick={() => void sendPasswordReset()} disabled={profileBusy}>{profileBusy ? 'Please wait…' : 'Send password reset email'}</button></form></Modal>}
@@ -225,13 +259,15 @@ function Modal({ title, subtitle, close, children }: { title: string; subtitle: 
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}><section className="modal" role="dialog" aria-modal="true"><button className="modal-close" onClick={close} aria-label="Close"><X size={18} /></button><div className="eyebrow">TONTINEKIT</div><h2>{title}</h2><p>{subtitle}</p>{children}</section></div>
 }
 
-function GroupForm({ submit, busy }: { submit: (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly' }) => Promise<void>; busy: boolean }) {
+function GroupForm({ submit, busy }: { submit: (data: { name: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number }) => Promise<void>; busy: boolean }) {
   const [name, setName] = useState(''); const [amount, setAmount] = useState(''); const [frequency, setFrequency] = useState<'weekly' | 'monthly'>('weekly')
-  return <form className="modal-form" onSubmit={(event) => { event.preventDefault(); void submit({ name, contributionXof: Number(amount), frequency }) }}><label>Circle name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Les Bâtisseuses" required minLength={2} maxLength={80} /></label><label>Contribution amount (XOF)<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="10,000" min="1" max="100000000" required /></label><label>Contribution schedule<select value={frequency} onChange={(e) => setFrequency(e.target.value as 'weekly' | 'monthly')}><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label><button className="primary-button" disabled={busy}>{busy ? 'Creating…' : 'Create circle'} <ArrowRight size={16} /></button></form>
+  const [dueDay, setDueDay] = useState(5)
+  return <form className="modal-form" onSubmit={(event) => { event.preventDefault(); void submit({ name, contributionXof: Number(amount), frequency, dueDay }) }}><label>Circle name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Les Bâtisseuses" required minLength={2} maxLength={80} /></label><label>Contribution amount (XOF)<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="10,000" min="1" max="100000000" required /></label><label>Contribution schedule<select value={frequency} onChange={(e) => { const next = e.target.value as 'weekly' | 'monthly'; setFrequency(next); setDueDay(next === 'weekly' ? 5 : 1) }}><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label><label>Due {frequency === 'weekly' ? 'weekday' : 'day of month'}<select value={dueDay} onChange={(e) => setDueDay(Number(e.target.value))}>{(frequency === 'weekly' ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : Array.from({ length: 28 }, (_, i) => `Day ${i + 1}`)).map((label, index) => <option value={frequency === 'weekly' ? index : index + 1} key={label}>{label}</option>)}</select></label><button className="primary-button" disabled={busy}>{busy ? 'Creating…' : 'Create circle'} <ArrowRight size={16} /></button></form>
 }
-function MemberForm({ submit, busy }: { submit: (name: string) => void; busy: boolean }) {
-  const [name, setName] = useState('')
-  return <form className="modal-form" onSubmit={(event) => { event.preventDefault(); submit(name) }}><label>Member name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aminata Fall" required minLength={2} maxLength={80} /></label><button className="primary-button" disabled={busy}>{busy ? 'Adding…' : 'Add member'} <ArrowRight size={16} /></button></form>
+function MembersPanel({ group, submit, busy }: { group?: Circle; submit: (name: string) => void; busy: boolean }) {
+  const [name, setName] = useState(''); const [message, setMessage] = useState('')
+  const invite = async (memberId: string) => { try { const result = await api.createInvite(group!.id, memberId); const url = `${location.origin}/join/${result.token}`; await navigator.clipboard.writeText(url); setMessage(`Invitation copied. It expires in ${result.expiresInDays} days.`) } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not create invitation.') } }
+  return <div className="modal-form">{group?.members.length ? <div className="member-invite-list">{group.members.map((member) => <div key={member.id}><span><b>{member.displayName}</b><small>{member.joined ? 'Account linked' : 'Not joined yet'}</small></span><button type="button" className="outline-button" onClick={() => void invite(member.id)}>Create invite link</button></div>)}</div> : <div className="form-hint">Add a member to create an invitation.</div>}{message && <div className="form-message success" role="status">{message}</div>}<form onSubmit={(event) => { event.preventDefault(); submit(name); setName('') }}><label>Member name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aminata Fall" required minLength={2} maxLength={80} /></label><button className="primary-button" disabled={busy}>{busy ? 'Adding…' : 'Add member'} <ArrowRight size={16} /></button></form></div>
 }
 function ContributionForm({ group, submit, busy }: { group?: Circle; submit: (memberId: string, amount: number, note: string) => void; busy: boolean }) {
   const [memberId, setMemberId] = useState(group?.members[0]?.id ?? ''); const [amount, setAmount] = useState(String(group?.contributionXof ?? '')); const [note, setNote] = useState('')

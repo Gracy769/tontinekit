@@ -10,6 +10,7 @@ export function AuthPage() {
   const navigate = useNavigate()
   const { signIn, signUp, signInWithGoogle, resetPassword, configured } = useAuth()
   const initialMode = params.get('mode') === 'signup' || location.pathname === '/signup' ? 'signup' : 'signin'
+  const returnTo = params.get('next')?.startsWith('/join/') ? params.get('next')! : '/app'
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -25,7 +26,7 @@ export function AuthPage() {
     try {
       if (mode === 'signup') await signUp(name, email, password)
       else await signIn(email, password)
-      navigate('/app')
+      navigate(returnTo)
     } catch (err) {
       setError(errorText(err))
     } finally { setBusy(false) }
@@ -33,7 +34,7 @@ export function AuthPage() {
 
   const google = async () => {
     setBusy(true); setError('')
-    try { await signInWithGoogle(); navigate('/app') }
+    try { await signInWithGoogle(); navigate(returnTo) }
     catch (err) { setError(errorText(err)) }
     finally { setBusy(false) }
   }

@@ -1,0 +1,11 @@
+{
+  "name": "TontineKit",
+  "short_name": "TontineKit",
+  "description": "Private records and planning for community savings circles.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#f7f8fa",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

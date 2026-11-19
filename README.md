@@ -12,7 +12,11 @@ Bitcoin payments are optional and use the user's wallet on Bitcoin Signet. Contr
 - Firebase email/password sign-up, sign-in, password reset, and Google sign-in.
 - Private circles with weekly or monthly XOF contribution schedules.
 - Member records and contribution entries, with totals, full-ledger CSV export, and dedicated activity and report pages.
+- Expiring invitation links, member-only views, and member confirmations kept distinct from organizer-entered contributions.
+- Scheduled cycles, copied reminders/calendar exports, offline contribution drafts with retry-safe sync, and a private circle audit trail.
 - Dedicated analytics with monthly contribution trends, per-circle comparisons, contribution-share donut, and top member records.
+- Flexible amounts and partial arrears, duplicate warnings, correction reasons, dated circle-rule versions, and payout-order fairness previews.
+- Cycle close-out with payout reconciliation and downloadable round statements; CSV ledger preview/import; private note/image evidence; and a history-based cycle forecast.
 - Non-custodial Bitcoin Signet transfers through Sats Connect. The connected wallet controls the keys and asks the user to review the amount and network fee.
 - Current-cycle contribution progress and a payout rotation planner with estimated pool size and turn dates.
 - Cloudflare Workers hosting and API; Neon Postgres stores circle records.
@@ -21,7 +25,7 @@ The contribution ledger records amounts in XOF. The optional Signet transfer pag
 
 ## Demo and submission
 
-Follow [`DEMO.md`](DEMO.md) for sample records, a click-by-click walkthrough, and a timed three-minute video outline. It also lists the product limits to disclose in a pitch. The cycle count and payout rotation are planning tools; neither confirms a payment nor moves funds.
+Follow [`DEMO.md`](DEMO.md) for separate organizer/member demo logins, sample records, a click-by-click walkthrough, and a timed three-minute video outline. Generated passwords and the invite link are stored in the ignored local file `DEMO_CREDENTIALS.local.txt`. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
 
 ## Architecture
 
@@ -33,15 +37,16 @@ flowchart LR
   U -->|Firebase Auth| F[Firebase Authentication]
 ```
 
-The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes circle queries to that UID, and connects to Neon with a server-only database secret. Sats Connect asks the connected wallet to approve Signet transfers. XOF contribution records stay off-chain.
+The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes organizer and member queries to the appropriate UID, and connects to Neon with a server-only database secret. Sats Connect asks the connected wallet to approve Signet transfers. XOF contribution records stay off-chain.
 
 ## Current constraints and next iteration
 
-- Only the organizer has an account and can see that organizer's circle records. Shared member access and automated reminders are not implemented.
+- Member access requires an organizer-created invitation link and is restricted to circles the member joined. Reminders are copied or downloaded as calendar events; the app does not message members automatically.
 - Contribution records are manually entered and do not prove a cash or mobile-money payment.
-- Rotation dates and pool values are estimates based on the member order and circle schedule; there is no payout execution.
+- Evidence images are limited to 1 MB and stored in the dedicated TontineKit Neon database; evidence is private to the organizer and does not prove settlement.
+- Forecasts use prior confirmed-entry timing and are estimates, not guarantees. Rotation dates and pool values do not execute payouts.
 - Signet transfers are optional and do not establish a savings contribution or payout.
-- Next, measure time spent reconciling a circle's records and the rate of missing or duplicate entries with consenting organizers, then prioritize shared confirmation and reminder flows.
+- Next, measure reconciliation time and missing or duplicate entries with consenting organizers.
 
 ## Stack
 

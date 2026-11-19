@@ -7,7 +7,11 @@ const [configText, credentialsText] = await Promise.all([readFile('.env.local', 
 const config = parse(configText)
 const email = credentialsText.match(/^Email: (.+)$/m)?.[1]
 const password = credentialsText.match(/^Password: (.+)$/m)?.[1]
-if (!email || !password || config.VITE_FIREBASE_PROJECT_ID !== 'tontinekit') throw new Error('Dedicated TontineKit demo setup was not found.')
+const memberEmail = credentialsText.match(/^Email: (member\.demo@tontinekit\.app)$/m)?.[1]
+const memberPassword = credentialsText.match(/^Member demo password: (.+)$/m)?.[1]
+const inviteUrl = Array.from(credentialsText.matchAll(/^Pending invite URL \(7 days\): (.+)$/gm)).at(-1)?.[1]
+const token = inviteUrl?.match(/\/join\/([A-Za-z0-9_-]+)$/)?.[1]
+if (!email || !password || !memberEmail || !memberPassword || !token || config.VITE_FIREBASE_PROJECT_ID !== 'tontinekit') throw new Error('Dedicated TontineKit demo setup was not found.')
 const authResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(config.VITE_FIREBASE_API_KEY)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }) })
 if (!authResponse.ok) throw new Error('Firebase demo sign-in check failed.')
 const { idToken } = await authResponse.json()
@@ -21,4 +25,20 @@ for (const path of ['/groups', '/analytics', '/reports/contributions']) {
   if (path === '/analytics' && result.circles.length !== 3) throw new Error('Analytics did not find the three demo circles.')
   if (path === '/reports/contributions' && result.contributions.length < 20) throw new Error('Reports did not find enough seeded contribution entries.')
 }
-console.log('Demo Firebase sign-in, three circles, analytics, and seeded report records all respond successfully.')
+const groupId = (await (await fetch(`${root}/groups`, { headers })).json()).groups[0].id
+for (const path of [`/groups/${groupId}/cycles`, `/groups/${groupId}/rules`, `/groups/${groupId}/audit`, `/groups/${groupId}/forecast`]) {
+  const response = await fetch(`${root}${path}`, { headers })
+  if (!response.ok) throw new Error(`New demo feature API failed at ${path} (${response.status}).`)
+}
+const reports = await (await fetch(`${root}/reports/contributions`, { headers })).json()
+if (!reports.contributions.length) throw new Error('Demo ledger unexpectedly has no contribution records.')
+const evidenceResponse = await fetch(`${root}/contributions/${reports.contributions[0].id}/evidence`, { headers })
+if (!evidenceResponse.ok) throw new Error('Private evidence API did not respond successfully.')
+const invitationResponse = await fetch(`${root}/invites/${encodeURIComponent(token)}`)
+if (!invitationResponse.ok) throw new Error('The seeded invite link is not available.')
+const memberResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(config.VITE_FIREBASE_API_KEY)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: memberEmail, password: memberPassword, returnSecureToken: true }) })
+if (!memberResponse.ok) throw new Error('Member demo sign-in check failed.')
+const memberAuth = await memberResponse.json()
+const memberCirclesResponse = await fetch(`${root}/member/circles`, { headers: { authorization: `Bearer ${memberAuth.idToken}` } })
+if (!memberCirclesResponse.ok || !(await memberCirclesResponse.json()).circles.length) throw new Error('The linked member demo cannot see its circle.')
+console.log('Demo organizer and member sign-ins, three circles, analytics, ledger, cycle planner, rules, audit, forecast, private evidence, and pending invitation all respond successfully.')

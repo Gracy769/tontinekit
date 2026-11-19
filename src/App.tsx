@@ -8,6 +8,8 @@ import { PrivacyPage } from './legal/PrivacyPage'
 import { TermsPage } from './legal/TermsPage'
 import { SignetPage } from './legal/SignetPage'
 import { HelpPage } from './legal/HelpPage'
+import { I18nProvider } from './i18n/I18nContext'
+import { InvitePage } from './dashboard/InvitePage'
 
 function Gate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -21,6 +23,8 @@ function AppRoutes() {
     <Route path="/" element={<HomePage />} />
     <Route path="/signin" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
     <Route path="/signup" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
+    <Route path="/join/:token" element={<InvitePage />} />
+    <Route path="/app/receipt/:id" element={<Gate><Dashboard /></Gate>} />
     <Route path="/app/*" element={<Gate><Dashboard /></Gate>} />
     <Route path="/privacy" element={<PrivacyPage />} />
     <Route path="/signet" element={<SignetPage />} />
@@ -31,5 +35,5 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <AuthProvider><AppRoutes /></AuthProvider>
+  return <I18nProvider><AuthProvider><AppRoutes /></AuthProvider></I18nProvider>
 }
