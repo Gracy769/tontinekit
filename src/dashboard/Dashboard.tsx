@@ -30,8 +30,6 @@ export function Dashboard() {
   const page = location.pathname.includes('/receipt/') ? 'receipt' : location.pathname.split('/').filter(Boolean).at(-1) ?? 'app'
   const isBitcoinPage = page === 'bitcoin' || page === 'wallet'
   const judgeMode = user?.email === import.meta.env.VITE_JUDGE_DEMO_EMAIL
-  const showJudgeTour = judgeMode && sessionStorage.getItem('tontinekit.judge-tour-dismissed') !== '1'
-  const storyCircle = groups.find((group) => group.name.toLocaleLowerCase().includes('dakar market')) ?? groups[0]
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showGroup, setShowGroup] = useState(false)
@@ -167,16 +165,13 @@ export function Dashboard() {
         </div>
       </header>
       <div className="content-wrap">
-        {judgeMode && <div className="judge-readonly-banner"><span><ShieldCheck size={15}/><b>Judge mode · fictional sample data · read-only</b></span><span>Changes to circle records are disabled for this account.</span></div>}
+        {judgeMode && <div className="judge-readonly-banner" role="status"><span className="judge-readonly-mark"><ShieldCheck size={17}/></span><span className="judge-readonly-copy"><b>Fictional sample workspace</b><span>Read-only account · circle records cannot be changed</span></span><span className="judge-readonly-tag">JUDGE MODE</span></div>}
         {!isOnline && <div className="offline-banner" role="status">Offline mode · cached circles are available. New contribution records will be saved on this device and synced when the connection returns.</div>}
         {page === 'app' && <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>}
         {['circles', 'activity'].includes(page) && <section className="welcome-row"><div><div className="eyebrow">YOUR SAVINGS WORKSPACE</div><h1>{title}</h1><p>{page === 'circles' ? 'Manage circles, members, contribution schedules, and rotation plans.' : 'Review the contribution timeline across your circles.'}</p></div>{page === 'circles' && <button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button>}</section>}
         {error && <div className="page-alert" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss"><X size={16} /></button></div>}
 
         {page === 'analytics' && <AnalyticsPage />}
-        {showJudgeTour && page === 'cycles' && <JudgeStoryCard step={2} title="Reconcile the round" detail="Compare the planned pool with recorded entries, shortfalls, and confirmations." narration="“The organizer can see the expected total beside what has actually been entered. A recorded amount is not treated as confirmed until the member confirms it.”" action="Trace a correction" to="/app/reports?story=1" dismiss={() => { sessionStorage.setItem('tontinekit.judge-tour-dismissed', '1'); navigate('/app') }} />}
-        {showJudgeTour && page === 'reports' && <JudgeStoryCard step={3} title="Keep a visible record" detail="Corrections retain the previous value and the reason, so the ledger has an audit trail." narration="“If a record needs fixing, the history preserves what changed and why. That makes the organizer’s ledger easier to review later.”" action="See the Signet boundary" to="/app/bitcoin?story=1" dismiss={() => { sessionStorage.setItem('tontinekit.judge-tour-dismissed', '1'); navigate('/app') }} />}
-        {showJudgeTour && isBitcoinPage && <JudgeStoryCard step={4} title="Show what Signet proves" detail="A verified receipt can show a Signet txid, matching output, and confirmation status." narration="“This verifies a Bitcoin test-network transaction only. It does not prove that XOF changed hands or that a tontine payout settled.”" action="Finish with security & impact" to="/security" dismiss={() => { sessionStorage.setItem('tontinekit.judge-tour-dismissed', '1'); navigate('/app') }} />}
         {page === 'reports' && <ReportsPage />}
         {isBitcoinPage && <BitcoinPage />}
         {page === 'cycles' && <CyclesPage />}
@@ -193,12 +188,11 @@ export function Dashboard() {
           <article className="stat-card"><div className="stat-heading">People in your circles <span className="stat-icon lilac"><Fingerprint size={17} /></span></div><div className="stat-value">{totals.members.toString().padStart(2, '0')}</div><div className="stat-foot"><span className="muted-dot" />Member records</div><div className="member-dots"><i /><i /><i /><i /><i /><span>+{Math.max(0, totals.members - 5)}</span></div></article>
         </section>}
 
-        {showJudgeTour && page === 'app' && <JudgeStoryCard step={1} title="Start with one circle" detail={storyCircle ? `${storyCircle.name} · ${storyCircle.memberCount} members · ${formatXof(storyCircle.totalXof)} recorded` : 'Loading the fictional sample circle…'} narration="“I’m following one organizer’s circle to see whether the round’s contributions add up, and which entries still need attention.”" action="Follow this circle" to={storyCircle ? `/app/cycles?circle=${encodeURIComponent(storyCircle.id)}&story=1` : '/app/cycles'} dismiss={() => { sessionStorage.setItem('tontinekit.judge-tour-dismissed', '1'); navigate('/app') }} />}
 
         {['app', 'circles'].includes(page) && <section className={`dashboard-grid${page === 'circles' ? ' circles-only' : ''}`}>
           <div className="section-card circles-card" id="circles">
             <div className="card-heading"><div><h2>Your circles</h2><p>Manage contributions and member records.</p></div><button className="text-button" onClick={() => setShowGroup(true)}>Create a circle <ArrowRight size={15} /></button></div>
-            {loading ? <div className="loading-state">Loading your circles…</div> : groups.length ? <div className="circle-list">{groups.slice(0, 3).map((group) => <CircleRow key={group.id} group={group} highlighted={showJudgeTour && group.id === storyCircle?.id} onMembers={() => setShowMember(group.id)} onContribution={() => setShowContribution(group.id)} onRotation={() => setShowRotation(group.id)} />)}</div> : <div className="empty-state"><div className="empty-illustration"><div className="empty-circle"><Users size={25} /></div><span className="empty-spark">✳</span><span className="empty-line one" /><span className="empty-line two" /></div><strong>Your first circle starts here</strong><p>Create a group to organize contributions, keep clear records, and stay in sync.</p><button className="outline-button" onClick={() => setShowGroup(true)}><Plus size={16} /> Create a circle</button></div>}
+            {loading ? <div className="loading-state">Loading your circles…</div> : groups.length ? <div className="circle-list">{groups.slice(0, 3).map((group) => <CircleRow key={group.id} group={group} onMembers={() => setShowMember(group.id)} onContribution={() => setShowContribution(group.id)} onRotation={() => setShowRotation(group.id)} />)}</div> : <div className="empty-state"><div className="empty-illustration"><div className="empty-circle"><Users size={25} /></div><span className="empty-spark">✳</span><span className="empty-line one" /><span className="empty-line two" /></div><strong>Your first circle starts here</strong><p>Create a group to organize contributions, keep clear records, and stay in sync.</p><button className="outline-button" onClick={() => setShowGroup(true)}><Plus size={16} /> Create a circle</button></div>}
           </div>
         </section>
         }
@@ -217,22 +211,13 @@ export function Dashboard() {
   </div>
 }
 
-function JudgeStoryCard({ step, title, detail, narration, action, to, dismiss }: { step: number; title: string; detail: string; narration: string; action: string; to: string; dismiss: () => void }) {
-  return <section className="judge-story section-card" aria-label={`Three minute walkthrough, step ${step} of 4`}>
-    <div className="judge-story-top"><span className="eyebrow">THREE-MINUTE WALKTHROUGH · STEP {step} OF 4</span><button className="tiny-action" onClick={dismiss}>End walkthrough</button></div>
-    <div className="judge-story-body"><div><h2>{title}</h2><p>{detail}</p></div><blockquote><small>SUGGESTED NARRATION</small>{narration}</blockquote>
-      <div className="judge-story-actions"><Link className="primary-button compact" to={to}>{action}<ArrowRight size={14}/></Link><span>Fictional sample data · Bitcoin is Signet testnet only</span></div>
-    </div>
-  </section>
-}
-
-function CircleRow({ group, highlighted = false, onMembers, onContribution, onRotation }: { group: Circle; highlighted?: boolean; onMembers: () => void; onContribution: () => void; onRotation: () => void }) {
+function CircleRow({ group, onMembers, onContribution, onRotation }: { group: Circle; onMembers: () => void; onContribution: () => void; onRotation: () => void }) {
   const initials = group.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   const cycleStart = new Date()
   if (group.frequency === 'monthly') { cycleStart.setDate(1); cycleStart.setHours(0, 0, 0, 0) }
   else { cycleStart.setDate(cycleStart.getDate() - ((cycleStart.getDay() + 6) % 7)); cycleStart.setHours(0, 0, 0, 0) }
   const recordedThisCycle = new Set(group.recentContributions.filter((item) => new Date(item.createdAt) >= cycleStart).map((item) => item.memberId)).size
-  return <article className={`circle-row${highlighted ? ' story-circle-focus' : ''}`}><div className="circle-mark">{initials || 'TC'}</div><div className="circle-main"><div className="circle-title-line"><h3>{group.name}</h3><span className="status-pill"><i />Active</span></div><p>{formatXof(group.contributionXof)} / {group.frequency === 'weekly' ? 'week' : 'month'} <span>·</span> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}</p><small className="cycle-progress">This {group.frequency === 'weekly' ? 'week' : 'month'}: {recordedThisCycle} of {group.memberCount} contributions recorded</small></div><div className="circle-total"><small>RECORDED</small><b>{formatXof(group.totalXof)}</b></div><div className="circle-actions"><button onClick={onMembers}><Users size={15} /> Members</button><button onClick={onContribution}><Plus size={15} /> Record</button><button onClick={onRotation}><Clock3 size={15} /> Plan rotation</button></div></article>
+  return <article className="circle-row"><div className="circle-mark">{initials || 'TC'}</div><div className="circle-main"><div className="circle-title-line"><h3>{group.name}</h3><span className="status-pill"><i />Active</span></div><p>{formatXof(group.contributionXof)} / {group.frequency === 'weekly' ? 'week' : 'month'} <span>·</span> {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}</p><small className="cycle-progress">This {group.frequency === 'weekly' ? 'week' : 'month'}: {recordedThisCycle} of {group.memberCount} contributions recorded</small></div><div className="circle-total"><small>RECORDED</small><b>{formatXof(group.totalXof)}</b></div><div className="circle-actions"><button onClick={onMembers}><Users size={15} /> Members</button><button onClick={onContribution}><Plus size={15} /> Record</button><button onClick={onRotation}><Clock3 size={15} /> Plan rotation</button></div></article>
 }
 
 function RotationPlan({ group }: { group?: Circle }) {
