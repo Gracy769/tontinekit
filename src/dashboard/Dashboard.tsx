@@ -29,6 +29,8 @@ export function Dashboard() {
   const navigate = useNavigate()
   const page = location.pathname.includes('/receipt/') ? 'receipt' : location.pathname.split('/').filter(Boolean).at(-1) ?? 'app'
   const isBitcoinPage = page === 'bitcoin' || page === 'wallet'
+  const judgeMode = user?.email === import.meta.env.VITE_JUDGE_DEMO_EMAIL
+  const showJudgeTour = judgeMode && sessionStorage.getItem('tontinekit.judge-tour-dismissed') !== '1'
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showGroup, setShowGroup] = useState(false)
@@ -133,7 +135,7 @@ export function Dashboard() {
         <Link className="side-link" to="/help" onClick={() => setMobileNav(false)}><CircleHelp size={18} />{t('nav.help')}</Link>
       </nav>
       <div className="sidebar-bottom">
-        <div className="help-card"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Only your account can view records in this version.</span><Link to="/privacy">Security overview <ArrowRight size={13} /></Link></div>
+        <div className="help-card"><div className="help-icon"><ShieldCheck size={16} /></div><strong>Your circle stays yours.</strong><span>Circle data is scoped to the signed-in organizer.</span><Link to="/security">Security model <ArrowRight size={13} /></Link></div>
         <div className="sidebar-profile-anchor" data-dashboard-popover>
           <button className="profile-row" onClick={() => setPopover(popover === 'profile-sidebar' ? null : 'profile-sidebar')} aria-expanded={popover === 'profile-sidebar'} aria-haspopup="menu"><div className="avatar">{(user?.displayName ?? user?.email ?? 'M').slice(0, 1).toUpperCase()}</div><span className="profile-copy"><b>{user?.displayName || 'Member'}</b><small>{user?.email}</small></span><ChevronDown size={16} /></button>
           {popover === 'profile-sidebar' && <AccountMenu userName={user?.displayName || 'Member'} email={user?.email ?? ''} onEdit={openProfile} onReset={() => { setPopover(null); navigate('/app/account#security') }} onSignOut={() => void signOutUser()} placement="sidebar" />}
@@ -164,6 +166,8 @@ export function Dashboard() {
         </div>
       </header>
       <div className="content-wrap">
+        {judgeMode && <div className="judge-readonly-banner"><span><ShieldCheck size={15}/><b>Judge mode · fictional sample data · read-only</b></span><span>Changes to circle records are disabled for this account.</span></div>}
+        {showJudgeTour && <section className="judge-tour section-card"><div><span className="eyebrow">THREE-MINUTE REVIEW</span><h2>Follow one circle from ledger to Signet.</h2><p>All names and XOF entries are fictional. Signet proves only a test-network transaction.</p></div><nav aria-label="Guided demo steps"><Link to="/app">1 · Organizer overview</Link><Link to="/app/cycles">2 · Reconcile a round</Link><Link to="/app/reports">3 · Corrections & records</Link><Link to="/app/bitcoin">4 · Signet transaction</Link><Link to="/security">5 · Security model</Link><Link to="/impact">6 · Impact hypothesis</Link></nav><button className="tiny-action" onClick={() => { sessionStorage.setItem('tontinekit.judge-tour-dismissed', '1'); navigate('/app') }}>Dismiss tour</button></section>}
         {!isOnline && <div className="offline-banner" role="status">Offline mode · cached circles are available. New contribution records will be saved on this device and synced when the connection returns.</div>}
         {page === 'app' && <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>}
         {['circles', 'activity'].includes(page) && <section className="welcome-row"><div><div className="eyebrow">YOUR SAVINGS WORKSPACE</div><h1>{title}</h1><p>{page === 'circles' ? 'Manage circles, members, contribution schedules, and rotation plans.' : 'Review the contribution timeline across your circles.'}</p></div>{page === 'circles' && <button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button>}</section>}

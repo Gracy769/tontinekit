@@ -16,6 +16,10 @@ const authResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/acco
 if (!authResponse.ok) throw new Error('Firebase demo sign-in check failed.')
 const { idToken } = await authResponse.json()
 const root = 'https://tontinekit.graceperez769.workers.dev/api'
+for (const path of ['/judge', '/security', '/impact']) {
+  const response = await fetch(`https://tontinekit.graceperez769.workers.dev${path}`)
+  if (!response.ok) throw new Error(`Submission page did not respond at ${path} (${response.status}).`)
+}
 const headers = { authorization: `Bearer ${idToken}` }
 for (const path of ['/groups', '/analytics', '/reports/contributions']) {
   const response = await fetch(`${root}${path}`, { headers })
@@ -29,7 +33,13 @@ const groupId = (await (await fetch(`${root}/groups`, { headers })).json()).grou
 for (const path of [`/groups/${groupId}/cycles`, `/groups/${groupId}/rules`, `/groups/${groupId}/audit`, `/groups/${groupId}/forecast`]) {
   const response = await fetch(`${root}${path}`, { headers })
   if (!response.ok) throw new Error(`New demo feature API failed at ${path} (${response.status}).`)
+  if (path.endsWith('/cycles')) {
+    const { cycles } = await response.json()
+    if (!cycles.length || !Array.isArray(cycles[0].signetReceipts)) throw new Error('Cycle response is missing Signet payout receipt records.')
+  }
 }
+const writeProbe = await fetch(`${root}/groups`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: '{}' })
+if (writeProbe.status !== 403) throw new Error('Public judge account is not read-only at the Worker API.')
 const reports = await (await fetch(`${root}/reports/contributions`, { headers })).json()
 if (!reports.contributions.length) throw new Error('Demo ledger unexpectedly has no contribution records.')
 const evidenceResponse = await fetch(`${root}/contributions/${reports.contributions[0].id}/evidence`, { headers })
@@ -41,4 +51,4 @@ if (!memberResponse.ok) throw new Error('Member demo sign-in check failed.')
 const memberAuth = await memberResponse.json()
 const memberCirclesResponse = await fetch(`${root}/member/circles`, { headers: { authorization: `Bearer ${memberAuth.idToken}` } })
 if (!memberCirclesResponse.ok || !(await memberCirclesResponse.json()).circles.length) throw new Error('The linked member demo cannot see its circle.')
-console.log('Demo organizer and member sign-ins, three circles, analytics, ledger, cycle planner, rules, audit, forecast, private evidence, and pending invitation all respond successfully.')
+console.log('Demo organizer/member sign-ins, judge/security/impact pages, read-only guard, circles, analytics, ledger, cycle planner, Signet receipt fields, rules, audit, forecast, private evidence, and pending invitation all respond successfully.')

@@ -7,7 +7,8 @@ export type Circle = {
   memberCount: number; totalXof: number; members: Member[]; recentContributions: Contribution[]
 }
 export type CycleMember = { id: string; name: string; status: 'paid' | 'partial' | 'awaiting-confirmation' | 'pending' | 'late'; contribution: (Contribution & { confirmedAt: string | null }) | null }
-export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[] }
+export type SignetPayoutReceipt = { id: string; cycleId: string; payoutMemberId: string | null; recipientAddress: string; amountSats: number; txid: string; confirmed: boolean; blockHeight: number | null; verifiedAt: string; network: 'Signet'; explorerUrl: string }
+export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; signetReceipts?: SignetPayoutReceipt[]; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[] }
 export type MemberCircle = { id: string; name: string; memberId: string; memberName: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; members: Array<{ id: string; displayName: string }>; cycles: CircleCycle[]; contributions: Contribution[] }
 export type Analytics = {
   monthly: Array<{ period: string; totalXof: number; recordCount: number }>
@@ -18,10 +19,20 @@ export type ReportContribution = Contribution & { circleName: string }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await auth?.currentUser?.getIdToken()
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers },
-  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15_000)
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers },
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError' && !init.signal) throw new Error('This request is taking too long. Check your connection and try again.')
+    if (error instanceof TypeError) throw new TypeError('The service could not be reached. Check your connection and retry; unsent contribution drafts stay on this device.')
+    throw error
+  } finally { clearTimeout(timeout) }
   const payload = await response.json().catch(() => ({})) as { error?: string } & T
   if ((payload as { duplicateWarning?: boolean }).duplicateWarning) throw new Error('duplicate warning: a matching record already exists.')
   if (!response.ok) throw new Error(payload.error ?? `Request failed (${response.status})`)
@@ -43,6 +54,9 @@ export const api = {
   receipt: (id: string) => request<{ receipt: Contribution & { circleName: string; confirmedAt: string | null; confirmation: 'member-confirmed' | 'organizer-recorded' } }>(`/contributions/${id}/receipt`),
   audit: (groupId: string) => request<{ events: Array<{ id: string; type: string; details: Record<string, unknown>; createdAt: string; memberName: string | null }> }>(`/groups/${groupId}/audit`),
   closeCycle: (groupId: string, cycleId: string, body: { payoutMemberId: string; payoutAmountXof: number; note: string }) => request<{ closed: boolean; recordedXof: number }>(`/groups/${groupId}/cycles/${cycleId}/close`, { method: 'POST', body: JSON.stringify(body) }),
+  attachSignetReceipt: (groupId: string, cycleId: string, body: { payoutMemberId: string; recipientAddress: string; amountSats: number; txid: string }) => request<{ receipt: SignetPayoutReceipt }>(`/groups/${groupId}/cycles/${cycleId}/signet-receipts`, { method: 'POST', body: JSON.stringify(body) }),
+  verifySignetReceipt: (receiptId: string) => request<{ receipt: SignetPayoutReceipt }>(`/signet-receipts/${receiptId}/verify`, { method: 'POST', body: '{}' }),
+  verifySignetTransaction: (txid: string, recipient: string, amountSats: number) => request<{ txid: string; network: 'Signet'; confirmed: boolean; blockHeight: number | null; explorerUrl: string; verifiedAt: string }>(`/signet/transactions/${encodeURIComponent(txid)}?recipient=${encodeURIComponent(recipient)}&amountSats=${amountSats}`),
   catchupPlan: (groupId: string, cycleId: string, body: { memberId: string; plan: string; targetDate: string }) => request<{ id: string }>(`/groups/${groupId}/cycles/${cycleId}/catchup`, { method: 'POST', body: JSON.stringify(body) }),
   forecast: (groupId: string) => request<{ forecast: { cycleId: string; dueAt: string; expectedCompletionAt: string | null; likelyOnSchedule: boolean | null; averageDaysLate: number | null; sampleSize: number; confidence: 'moderate' | 'low' | 'insufficient' } }>(`/groups/${groupId}/forecast`),
   rules: (groupId: string) => request<{ versions: Array<{ id: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; payoutOrder: string[]; rules: string; createdAt: string }> }>(`/groups/${groupId}/rules`),

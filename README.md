@@ -18,6 +18,7 @@ Bitcoin payments are optional and use the user's wallet on Bitcoin Signet. Contr
 - Flexible amounts and partial arrears, duplicate warnings, correction reasons, dated circle-rule versions, and payout-order fairness previews.
 - Cycle close-out with payout reconciliation and downloadable round statements; CSV ledger preview/import; private note/image evidence; and a history-based cycle forecast.
 - Non-custodial Bitcoin Signet transfers through Sats Connect. The connected wallet controls the keys and asks the user to review the amount and network fee.
+- Signet transaction receipts can be attached to a closed payout after matching txid, recipient, and sats against the public Signet explorer. This record stays separate from XOF accounting.
 - Current-cycle contribution progress and a payout rotation planner with estimated pool size and turn dates.
 - Cloudflare Workers hosting and API; Neon Postgres stores circle records.
 
@@ -25,7 +26,9 @@ The contribution ledger records amounts in XOF. The optional Signet transfer pag
 
 ## Demo and submission
 
-Follow [`DEMO.md`](DEMO.md) for separate organizer/member demo logins, sample records, a click-by-click walkthrough, and a timed three-minute video outline. Generated passwords and the invite link are stored in the ignored local file `DEMO_CREDENTIALS.local.txt`. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
+Use the public [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) entry point for a one-click, read-only walkthrough of fictional sample data. Its seeded login is deliberately public for judges; the Worker blocks record changes for that account. Local organizer/member passwords and invitation links remain in the ignored `DEMO_CREDENTIALS.local.txt` for the owner's rehearsal. See [`DEMO.md`](DEMO.md) for a guided three-minute story. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
+
+The target user and pain point remain hypotheses; no organizer interviews have been completed. See the [impact and pilot measurement plan](https://tontinekit.graceperez769.workers.dev/impact) for public context, limitations, and what to measure next.
 
 ## Architecture
 
@@ -33,11 +36,12 @@ Follow [`DEMO.md`](DEMO.md) for separate organizer/member demo logins, sample re
 flowchart LR
   U[Organizer in browser] -->|Firebase ID token| W[Cloudflare Worker API]
   U -->|Sign and broadcast Signet transfer after wallet confirmation| L[Bitcoin wallet via Sats Connect]
+  W -->|Signet txid and output verification| X[Public Signet explorer]
   W -->|Owner-scoped SQL| N[(Neon Postgres)]
   U -->|Firebase Auth| F[Firebase Authentication]
 ```
 
-The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes organizer and member queries to the appropriate UID, and connects to Neon with a server-only database secret. Sats Connect asks the connected wallet to approve Signet transfers. XOF contribution records stay off-chain.
+The browser authenticates with Firebase. The Worker verifies each Firebase ID token, scopes organizer and member queries to the appropriate UID, and connects to Neon with a server-only database secret. The public judge account is a separate fictional Firebase identity and is read-only at the Worker. Sats Connect asks the connected wallet to approve Signet transfers. The Worker checks Signet receipts against a public explorer. XOF contribution records stay off-chain and are never inferred from Bitcoin.
 
 ## Current constraints and next iteration
 
@@ -46,7 +50,8 @@ The browser authenticates with Firebase. The Worker verifies each Firebase ID to
 - Evidence images are limited to 1 MB and stored in the dedicated TontineKit Neon database; evidence is private to the organizer and does not prove settlement.
 - Forecasts use prior confirmed-entry timing and are estimates, not guarantees. Rotation dates and pool values do not execute payouts.
 - Signet transfers are optional and do not establish a savings contribution or payout.
-- Next, measure reconciliation time and missing or duplicate entries with consenting organizers.
+- Signet explorer responses depend on a third-party service and can be delayed or unavailable; the app reports that state instead of treating it as a successful payment.
+- No organizer interviews or product pilot have been completed. The target-user and pain-point statements are hypotheses. Next, measure round-reconciliation time, missing/duplicate entries, correction frequency, and mobile/low-bandwidth usability with consenting organizers.
 
 ## Stack
 
@@ -60,7 +65,7 @@ The browser authenticates with Firebase. The Worker verifies each Firebase ID to
 
 1. Install Node.js 22.18 or newer.
 2. Copy `.env.example` to `.env.local` and fill in the **new Firebase project's web app configuration**.
-3. A fresh Neon project named `tontinekit` is provisioned in `aws-ap-southeast-1`. Apply [`migrations/0001_initial.sql`](migrations/0001_initial.sql) to its database with `npm run db:migrate`.
+3. Create a fresh Neon project dedicated to this app. Add the pooled connection string to `.dev.vars`, then run `npm run db:migrate` to apply every numbered migration and record the applied files.
 4. Create `.dev.vars` with:
 
    ```dotenv
@@ -76,6 +81,8 @@ The browser authenticates with Firebase. The Worker verifies each Firebase ID to
    ```
 
 Use the pooled Neon connection string for Worker requests and the HTTPS serverless driver used by the migration command. `.env.local`, `.dev.vars`, and all secret files are ignored by Git.
+
+For the existing TontineKit database created before migration tracking existed, verify the dedicated database and run `npm run db:baseline-known` once; this command is hard-guarded to the TontineKit Neon host and records migrations 0001–0004 as already applied. Then `npm run db:migrate` applies only new migrations. Never run the baseline command against another project.
 
 ## Fresh project setup
 
@@ -108,14 +115,17 @@ The only Worker secret required by the app is `DATABASE_URL`. Firebase ID tokens
 
 Connect a compatible wallet such as Xverse or UniSat through Sats Connect. Switch that wallet to Signet, enter a Signet recipient and satoshi amount, then review and approve in the wallet. The wallet constructs, signs, and broadcasts the transaction; TontineKit never receives a seed phrase or private key. The wallet displays its network fee before approval. These transfers are test-only and unrelated to the XOF savings ledger.
 
-## Data and security notes
+## Security model and threat boundaries
 
 - Every API request except `/api/health` requires a Firebase ID token.
 - Queries are parameterized through the Neon serverless driver.
 - Circle reads and writes are scoped to the authenticated Firebase UID.
+- The [security page](https://tontinekit.graceperez769.workers.dev/security) explains what each provider stores, the wallet boundary, and remaining risks.
+- Judge mode uses a separate public demo identity; a Worker-side UID guard rejects write requests from that account.
 - The browser asks the wallet to approve and submit Bitcoin Signet transfers; transaction approval and network fees stay in the wallet.
 - No personal data or tokens are written to application logs.
 - Contribution records are organizer-entered records; they do not independently prove that a cash or mobile-money transfer occurred.
+- Signet checks verify the txid, expected output address/amount, and explorer confirmation flag. They cannot verify a person's identity or any XOF settlement.
 
 ## Database migration
 

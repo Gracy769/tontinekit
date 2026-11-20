@@ -1,18 +1,19 @@
 # TontineKit demo and video guide
 
-## Sign in to the seeded demo
+## One-click judge mode
 
-The Firebase demo organizer has fictional sample records for three circles and thirteen members. A separate member login and a pending invitation link are also saved in the ignored local file `DEMO_CREDENTIALS.local.txt`. The file is excluded from Git; do not commit or publish it. Both demo accounts are independent from your personal account.
+Open [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) and click **Open judge mode**. It signs this browser into a dedicated, read-only Firebase demo identity and opens a guided tour. This identity is separate from personal accounts; the Worker rejects writes for its UID. All circle names, member names, XOF records, corrections, and close-outs are fictional. The demo login is public by design for reviewers, so it contains no personal records.
 
-1. Open [the live app](https://tontinekit.graceperez769.workers.dev) and sign in with the local demo credentials.
-2. On Overview, show the aggregate XOF total, active circle and member counts, and recent entries.
-3. Open **My circles** and **Cycles & reminders** to show due dates, recorded totals, per-member shortfalls, catch-up plans, duplicate warnings, member confirmation state, a history-based forecast, and the end-of-round close-out. Close-out records a payout entry; it never sends money. Download the round statement.
-4. Show the circle invite flow: open the pending invite URL from the local credentials file, sign in as the **Guest invitee demo**, and accept. To show member confirmation, sign in as the already-linked **Member demo** and confirm that member's record from **My memberships**.
-5. In **Reports**, show entered vs member-confirmed records, add a private note or small receipt image, and correct a record with a reason. Open **Circle history** to see the retained correction values and other audit events.
-6. Open **Rules & fairness** to show dated rule versions, each member's payout count, and the previewed order. Open **Import ledger** and load a CSV with `member,amount,note` columns to preview validation before importing.
-7. Open **Analytics** for monthly totals, circle comparison, donut share, and contributor ranking. Use the EN/FR button in the top bar to show the French navigation and cycle screens.
-8. For offline entry, load **Cycles & reminders** first, switch the browser DevTools Network panel to Offline, record a contribution, and show the pending-sync indicator. Switch back online; the entry syncs using an idempotency key.
-9. **Signet payments** is a separate test-network flow. If demonstrating a transaction, use only Signet coins; verify network, destination, amount, and wallet fee before approving.
+The owner-only organizer/member credentials and expiring invite for rehearsing member workflows are in the ignored local file `DEMO_CREDENTIALS.local.txt`. Never commit or publish that file.
+
+1. Click the Judge mode button. The banner labels the fictional records and confirms the account is read-only.
+2. Start on Overview to show recorded XOF, circle/member counts, and recent entries.
+3. Open **Cycles & reminders** and select **Dakar Market Savings**. Explain one partial entry, its outstanding amount, and the separate member-confirmation status. Show the closed-round reconciliation and download the statement.
+4. Open **Reports** and **Circle history** to show a reasoned correction with retained before/after values. This is the clearest trust workflow: the organizer can explain what changed and why.
+5. Open **Signet payments**. With a compatible wallet on Signet and test coins, show the wallet review (destination, sats, and fee), then the txid, explorer link, and confirmation state. If not sending, show the test-only explanation. A Signet confirmation proves only a transaction was included on Signet; it does not prove an XOF contribution or payout.
+6. Finish on **Security model** and **Impact hypothesis**. State that there have been no interviews or pilot measurements. Use **Rules & fairness**, **Import ledger**, or the separate member login only if time remains.
+
+For a real demonstration of member invitations and confirmation, use the owner-only accounts locally: open the pending invite URL, sign in as the Guest invitee, and accept it; then sign in as the linked Member demo and confirm only that member's own entry. The public judge account stays read-only.
 
 The circles and their member names are fictional. Organizer-entered contributions remain distinct from member confirmations and from bank/mobile settlement. Receipts, notes, and images are supporting information, not proof of settlement. Rotation, forecasts, imports, payout reconciliation, and catch-up plans organize records; none of them move funds.
 
@@ -20,21 +21,20 @@ The circles and their member names are fictional. Organizer-entered contribution
 
 | Time | Show and say |
 | --- | --- |
-| 0:00–0:20 | **Problem:** “Savings circles need clear records of contributions and a predictable view of the rotation.” Avoid claiming measured results. |
-| 0:20–0:35 | Introduce TontineKit: a private organizer workspace for circle schedules, member records, and an XOF ledger. |
-| 0:35–0:55 | Sign in with the seeded organizer account. Show the circles, member count, XOF totals, and recent entries. |
-| 0:55–1:20 | Open Cycles, show a member shortfall and catch-up plan, then close a round and download its statement. State the payout is a ledger entry only. |
-| 1:20–1:45 | Switch to the member demo, accept the pending invite, and confirm the member's own record. Show the confirmed label. |
-| 1:45–2:05 | Return to organizer. Correct a contribution with a reason, view Circle history, and show private supporting evidence. |
-| 2:05–2:25 | Show Analytics, Rules & fairness, and import preview. Briefly toggle French. |
-| 2:25–2:45 | Demonstrate offline queued entry and automatic sync when online again. |
-| 2:45–3:00 | Explain Firebase Authentication, Cloudflare Worker, Neon Postgres, and Signet. State that XOF records are not real payments and Bitcoin stays on the test network. |
+| 0:00–0:20 | **Organizer and hypothesis:** “A circle organizer has to keep track of who paid, who is short, and how the round closed. We think keeping these details together could make reconciliation clearer; we have not yet interviewed organizers.” |
+| 0:20–0:40 | Click **Judge mode**. Identify the fictional, read-only sample and show the overview totals. |
+| 0:40–1:25 | Open **Dakar Market Savings → Cycles**. Explain a partial contribution, outstanding amount, member confirmation, and closed round. Download or preview its statement. The payout is a recorded reconciliation entry, not money sent. |
+| 1:25–1:55 | Open **Reports → Circle history**. Show a correction reason and retained original value. Explain this answers “what changed and why?” |
+| 1:55–2:35 | Open **Signet payments**. If a compatible wallet and test coins are available, show the review, fee, txid, explorer, and confirmation. Explain this proves only a Signet transaction, not an XOF payment. If not, narrate the flow without claiming a transaction was sent. |
+| 2:35–3:00 | State the pilot measures: reconciliation minutes, missing/duplicate discrepancies, corrections, and mobile/slow-network task completion. Close with the security boundary and that all sample records are fictional. |
 
 ## Record and submit
 
 On Windows, press **Win + Shift + R** to select the app area and start a Snipping Tool screen recording, or **Win + Alt + R** with Xbox Game Bar. Game Bar saves MP4 files in `Videos\Captures`. Maximize the browser, close unrelated tabs, zoom the app to a readable size, silence notifications, and rehearse once. Use a headset microphone or add a short voiceover.
 
 Upload the finished clip to YouTube or Vimeo with judge-accessible permissions, then paste its URL into Devpost's **Video demo link** field. Include the live prototype URL and private source repository when submitting. Verify all submission fields well before the deadline.
+
+Keep the GitHub repository private while building. Before submission, check the current Devpost instructions and set repository visibility only as they require. The public judge entry point is already available without repository access. Never make `.env.local`, `.dev.vars`, or `DEMO_CREDENTIALS.local.txt` public.
 
 ## Claims and limitations
 
@@ -43,4 +43,6 @@ Upload the finished clip to YouTube or Vimeo with judge-accessible permissions, 
 - A Bitcoin wallet must be switched to Signet. Its own prompt shows destination, amount, and fee; the user must approve.
 - Circle invitations are expiring links; the member sees only circles they joined and can confirm only their own records. Reminders are copied or downloaded as calendar events; there is no automatic messaging.
 - The forecast is based on prior confirmed-entry timing and is not a guarantee. Private evidence images are limited to 1 MB and kept with the dedicated TontineKit database.
+- The Signet explorer can be unavailable or lag behind a broadcast. A txid/output match and confirmation status apply only to Bitcoin Signet; neither is a real-world payout receipt.
+- Impact claims are hypotheses. The only public context cited in the app is a historical 2015 survey; it does not validate current demand or TontineKit outcomes.
 - The rotation preview estimates a pool from the configured contribution and member count; there is no payout execution.

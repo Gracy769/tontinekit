@@ -11,6 +11,7 @@
   },
   "vars": {
     "BITCOIN_NETWORK": "signet",
-    "FIREBASE_PROJECT_ID": "tontinekit"
+    "FIREBASE_PROJECT_ID": "tontinekit",
+    "DEMO_UID": "q4cQd5qhqFeAMa9cEBwVfPM8arp1"
   }
 }

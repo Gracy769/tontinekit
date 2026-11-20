@@ -6,6 +6,7 @@ interface Env {
   FIREBASE_PROJECT_ID?: string
   BITCOIN_NETWORK?: string
   EVIDENCE_BUCKET?: R2Bucket
+  DEMO_UID?: string
 }
 
 const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
@@ -31,13 +32,52 @@ export default {
     }
     const uid = await authenticate(request, projectId)
     if (!uid) return fail('Sign in again to continue.', 401)
+    if (env.DEMO_UID && uid === env.DEMO_UID && !['GET', 'HEAD'].includes(request.method)) return fail('Judge mode is read-only. Your sample circles and records cannot be changed.', 403)
 
     try {
+      const payoutReceiptPath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/cycles\/([0-9a-f-]{36})\/signet-receipts$/i)
+      if (payoutReceiptPath && request.method === 'POST') {
+        const [, groupId, cycleId] = payoutReceiptPath
+        const body = await readBody(request)
+        const txid = typeof body.txid === 'string' ? body.txid.trim().toLowerCase() : ''
+        const recipientAddress = typeof body.recipientAddress === 'string' ? body.recipientAddress.trim() : ''
+        const amountSats = positiveInteger(body.amountSats)
+        const payoutMemberId = typeof body.payoutMemberId === 'string' ? body.payoutMemberId : ''
+        if (!/^[0-9a-f]{64}$/.test(txid) || !/^(tb1|bcrt1|[mn2])[a-zA-HJ-NP-Z0-9]{20,90}$/i.test(recipientAddress) || !amountSats) return fail('Enter a valid Signet transaction ID, test-network recipient, and sat amount.', 400)
+        const cycle = await sql`SELECT cc.id FROM circle_cycles cc JOIN circles g ON g.id = cc.group_id JOIN circle_members m ON m.group_id = g.id WHERE cc.id = ${cycleId} AND cc.group_id = ${groupId} AND g.owner_uid = ${uid} AND cc.closed_at IS NOT NULL AND cc.payout_member_id = ${payoutMemberId} AND m.id = ${payoutMemberId} LIMIT 1`
+        if (!cycle.length) return fail('Close the cycle and choose its recorded payout recipient before attaching a Signet receipt.', 409)
+        const verified = await verifySignetTransaction(txid, recipientAddress, amountSats)
+        if (verified.error) return fail(verified.error, verified.status)
+        const receipt = await sql`INSERT INTO cycle_signet_receipts(group_id, cycle_id, payout_member_id, recipient_address, amount_sats, txid, confirmed, block_height, verified_at, created_by) VALUES (${groupId}, ${cycleId}, ${payoutMemberId}, ${recipientAddress}, ${amountSats}, ${txid}, ${verified.confirmed}, ${verified.blockHeight}, NOW(), ${uid}) ON CONFLICT (cycle_id, txid) DO UPDATE SET recipient_address = EXCLUDED.recipient_address, amount_sats = EXCLUDED.amount_sats, payout_member_id = EXCLUDED.payout_member_id, confirmed = EXCLUDED.confirmed, block_height = EXCLUDED.block_height, verified_at = NOW() WHERE cycle_signet_receipts.group_id = EXCLUDED.group_id RETURNING id, cycle_id, payout_member_id, recipient_address, amount_sats, txid, confirmed, block_height, verified_at`
+        if (!receipt.length) return fail('This transaction receipt could not be attached to this circle.', 409)
+        return ok({ receipt: signetReceiptJson(receipt[0]) }, 201)
+      }
+
+      const verifyPayoutReceiptPath = url.pathname.match(/^\/api\/signet-receipts\/([0-9a-f-]{36})\/verify$/i)
+      if (verifyPayoutReceiptPath && request.method === 'POST') {
+        const receipt = await sql`SELECT r.id, r.group_id, r.cycle_id, r.payout_member_id, r.recipient_address, r.amount_sats, r.txid FROM cycle_signet_receipts r JOIN circles g ON g.id = r.group_id WHERE r.id = ${verifyPayoutReceiptPath[1]} AND g.owner_uid = ${uid} LIMIT 1`
+        if (!receipt.length) return fail('Signet receipt not found.', 404)
+        const verified = await verifySignetTransaction(receipt[0].txid, receipt[0].recipient_address, Number(receipt[0].amount_sats))
+        if (verified.error) return fail(verified.error, verified.status)
+        const updated = await sql`UPDATE cycle_signet_receipts SET confirmed = ${verified.confirmed}, block_height = ${verified.blockHeight}, verified_at = NOW() WHERE id = ${receipt[0].id} RETURNING id, cycle_id, payout_member_id, recipient_address, amount_sats, txid, confirmed, block_height, verified_at`
+        return ok({ receipt: signetReceiptJson(updated[0]) })
+      }
+
+      const signetTransactionPath = url.pathname.match(/^\/api\/signet\/transactions\/([0-9a-f]{64})$/i)
+      if (signetTransactionPath && request.method === 'GET') {
+        const recipientAddress = url.searchParams.get('recipient') ?? ''
+        const amountSats = positiveInteger(url.searchParams.get('amountSats'))
+        if (!/^(tb1|bcrt1|[mn2])[a-zA-HJ-NP-Z0-9]{20,90}$/i.test(recipientAddress) || !amountSats) return fail('Provide the transaction recipient and sat amount to verify.', 400)
+        const verified = await verifySignetTransaction(signetTransactionPath[1].toLowerCase(), recipientAddress, amountSats)
+        if (verified.error) return fail(verified.error, verified.status)
+        return ok({ txid: signetTransactionPath[1].toLowerCase(), network: 'Signet', confirmed: verified.confirmed, blockHeight: verified.blockHeight, explorerUrl: `https://mempool.space/signet/tx/${signetTransactionPath[1].toLowerCase()}`, verifiedAt: new Date().toISOString() })
+      }
+
       if (url.pathname === '/api/groups' && request.method === 'GET') {
         const circles = await sql`SELECT id, name, contribution_xof, frequency, due_day, created_at FROM circles WHERE owner_uid = ${uid} ORDER BY created_at DESC`
         const groups = []
         for (const circle of circles) {
-          await ensureCycles(sql, circle)
+          if (uid !== env.DEMO_UID) await ensureCycles(sql, circle)
           const members = await sql`SELECT m.id, m.display_name, m.created_at, (m.user_uid IS NOT NULL) AS joined FROM circle_members m WHERE m.group_id = ${circle.id} ORDER BY m.payout_position, m.created_at ASC`
           const entries = await sql`SELECT c.id, c.member_id, m.display_name AS member_name, c.amount_xof, c.note, c.created_at, c.confirmed_at, c.cycle_id FROM contributions c JOIN circle_members m ON m.id = c.member_id WHERE c.group_id = ${circle.id} ORDER BY c.created_at DESC LIMIT 20`
           const total = await sql`SELECT COALESCE(SUM(amount_xof), 0)::int AS total FROM contributions WHERE group_id = ${circle.id}`
@@ -134,7 +174,7 @@ export default {
         const groupId = circleCyclesPath[1]
         const circle = await sql`SELECT id, name, contribution_xof, frequency, due_day FROM circles WHERE id = ${groupId} AND owner_uid = ${uid} LIMIT 1`
         if (!circle.length) return fail('Circle not found.', 404)
-        await ensureCycles(sql, circle[0])
+        if (uid !== env.DEMO_UID) await ensureCycles(sql, circle[0])
         const members = await sql`SELECT id, display_name FROM circle_members WHERE group_id = ${groupId} ORDER BY payout_position, created_at ASC`
         const cycles = await sql`SELECT id, due_date, payout_date, closed_at, payout_member_id, payout_amount_xof, close_note, planned_contribution_xof, planned_member_count FROM circle_cycles WHERE group_id = ${groupId} AND due_date >= CURRENT_DATE - 30 ORDER BY due_date ASC LIMIT 16`
         const entries = await sql`SELECT c.id, c.cycle_id, c.member_id, c.amount_xof, c.note, c.created_at, c.confirmed_at, m.display_name AS member_name FROM contributions c JOIN circle_members m ON m.id = c.member_id WHERE c.group_id = ${groupId} AND c.cycle_id IS NOT NULL ORDER BY c.created_at DESC`
@@ -142,7 +182,8 @@ export default {
         const plans = await sql`SELECT cycle_id, member_id, plan, target_date FROM contribution_catchup_plans WHERE group_id = ${groupId} ORDER BY created_at DESC`
         const memberOrder = members.map((m) => m.id)
         const payoutRows = await sql`SELECT payout_member_id, COUNT(*)::int AS count FROM circle_cycles WHERE group_id = ${groupId} AND closed_at IS NOT NULL AND payout_member_id IS NOT NULL GROUP BY payout_member_id`
-        return ok({ group: { id: circle[0].id, name: circle[0].name, contributionXof: plannedXof, frequency: circle[0].frequency, dueDay: Number(circle[0].due_day) }, payoutCounts: Object.fromEntries(payoutRows.map((p) => [p.payout_member_id, Number(p.count)])), cycles: cycles.map((cycle) => { const cyclePlanned = Number(cycle.planned_contribution_xof); const cycleTarget = cyclePlanned * Number(cycle.planned_member_count); return { id: cycle.id, dueAt: cycle.due_date, payoutAt: cycle.payout_date, targetXof: cycleTarget, closedAt: cycle.closed_at, payoutMemberId: cycle.payout_member_id, payoutAmountXof: cycle.payout_amount_xof == null ? null : Number(cycle.payout_amount_xof), closeNote: cycle.close_note, memberOrder, catchupPlans: plans.filter((p) => p.cycle_id === cycle.id).map((p) => ({ memberId: p.member_id, plan: p.plan, targetDate: p.target_date })), members: members.map((member) => { const memberEntries = entries.filter((entry) => entry.cycle_id === cycle.id && entry.member_id === member.id); const contribution = memberEntries.at(0); const totalAmount = memberEntries.reduce((sum, entry) => sum + Number(entry.amount_xof), 0); const confirmed = memberEntries.length > 0 && memberEntries.every((entry) => Boolean(entry.confirmed_at)); return { id: member.id, name: member.display_name, status: memberEntries.length ? (totalAmount < cyclePlanned ? 'partial' : confirmed ? 'paid' : 'awaiting-confirmation') : (String(cycle.due_date) < todayIso() ? 'late' : 'pending'), contribution: contribution ? { id: contribution.id, amountXof: totalAmount, note: contribution.note, createdAt: contribution.created_at, confirmedAt: confirmed ? contribution.confirmed_at : null } : null } }) } }) })
+        const payoutReceipts = await sql`SELECT id, cycle_id, payout_member_id, recipient_address, amount_sats, txid, confirmed, block_height, verified_at FROM cycle_signet_receipts WHERE group_id = ${groupId} ORDER BY created_at DESC`
+        return ok({ group: { id: circle[0].id, name: circle[0].name, contributionXof: plannedXof, frequency: circle[0].frequency, dueDay: Number(circle[0].due_day) }, payoutCounts: Object.fromEntries(payoutRows.map((p) => [p.payout_member_id, Number(p.count)])), cycles: cycles.map((cycle) => { const cyclePlanned = Number(cycle.planned_contribution_xof); const cycleTarget = cyclePlanned * Number(cycle.planned_member_count); return { id: cycle.id, dueAt: cycle.due_date, payoutAt: cycle.payout_date, targetXof: cycleTarget, closedAt: cycle.closed_at, payoutMemberId: cycle.payout_member_id, payoutAmountXof: cycle.payout_amount_xof == null ? null : Number(cycle.payout_amount_xof), closeNote: cycle.close_note, signetReceipts: payoutReceipts.filter((receipt) => receipt.cycle_id === cycle.id).map(signetReceiptJson), memberOrder, catchupPlans: plans.filter((p) => p.cycle_id === cycle.id).map((p) => ({ memberId: p.member_id, plan: p.plan, targetDate: p.target_date })), members: members.map((member) => { const memberEntries = entries.filter((entry) => entry.cycle_id === cycle.id && entry.member_id === member.id); const contribution = memberEntries.at(0); const totalAmount = memberEntries.reduce((sum, entry) => sum + Number(entry.amount_xof), 0); const confirmed = memberEntries.length > 0 && memberEntries.every((x) => Boolean(x.confirmed_at)); return { id: member.id, name: member.display_name, status: memberEntries.length ? (totalAmount < cyclePlanned ? 'partial' : confirmed ? 'paid' : 'awaiting-confirmation') : (String(cycle.due_date) < todayIso() ? 'late' : 'pending'), contribution: contribution ? { id: contribution.id, amountXof: totalAmount, note: contribution.note, createdAt: contribution.created_at, confirmedAt: confirmed ? contribution.confirmed_at : null } : null } }) } }) })
       }
 
       const closeCyclePath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/cycles\/([0-9a-f-]{36})\/close$/i)
@@ -420,6 +461,23 @@ function positiveInteger(value: unknown): number | null {
 }
 function contributionJson(row: Record<string, unknown>) {
   return { id: row.id, memberId: row.member_id, memberName: row.member_name, circleName: row.circle_name, amountXof: Number(row.amount_xof), note: row.note, createdAt: row.created_at, cycleId: row.cycle_id, confirmedAt: row.confirmed_at }
+}
+function signetReceiptJson(row: Record<string, unknown>) {
+  return { id: row.id, cycleId: row.cycle_id, payoutMemberId: row.payout_member_id, recipientAddress: row.recipient_address, amountSats: Number(row.amount_sats), txid: row.txid, confirmed: Boolean(row.confirmed), blockHeight: row.block_height == null ? null : Number(row.block_height), verifiedAt: row.verified_at, network: 'Signet', explorerUrl: `https://mempool.space/signet/tx/${encodeURIComponent(String(row.txid))}` }
+}
+async function verifySignetTransaction(txid: string, recipientAddress: string, amountSats: number): Promise<{ confirmed: boolean; blockHeight: number | null; error?: never; status?: never } | { error: string; status: number; confirmed?: never; blockHeight?: never }> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8_000)
+  try {
+    const response = await fetch(`https://mempool.space/signet/api/tx/${encodeURIComponent(txid)}`, { signal: controller.signal, headers: { accept: 'application/json' } })
+    if (response.status === 404) return { error: 'That transaction was not found on Bitcoin Signet. Check the txid and try again.', status: 422 }
+    if (!response.ok) return { error: 'The Signet explorer is temporarily unavailable. Try verifying this receipt again shortly.', status: 503 }
+    const transaction = await response.json() as { txid?: string; vout?: Array<{ scriptpubkey_address?: string; value?: number }>; status?: { confirmed?: boolean; block_height?: number } }
+    if (transaction.txid?.toLowerCase() !== txid || !transaction.vout?.some((output) => output.scriptpubkey_address === recipientAddress && Number(output.value) === amountSats)) return { error: 'The Signet transaction does not contain the exact recipient and sat amount entered.', status: 422 }
+    return { confirmed: Boolean(transaction.status?.confirmed), blockHeight: transaction.status?.block_height ?? null }
+  } catch (error) {
+    return { error: error instanceof Error && error.name === 'AbortError' ? 'Signet verification timed out. Try again when the connection is better.' : 'Could not reach the Signet explorer. Try again shortly.', status: 503 }
+  } finally { clearTimeout(timeout) }
 }
 function evidenceJson(row: Record<string, unknown>) { return { id: row.id, privateNote: row.private_note, contentType: row.content_type, fileName: row.file_name, imageData: row.data_base64 && row.content_type ? `data:${row.content_type};base64,${row.data_base64}` : null, sizeBytes: Number(row.size_bytes), createdAt: row.created_at } }
 function ok(body: unknown, status = 200) { return Response.json(body, { status, headers: jsonHeaders }) }

@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Check, CircleDollarSign, Fingerprint, UsersRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, CircleDollarSign, Fingerprint, UsersRound, FlaskConical } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
@@ -19,13 +19,14 @@ export function HomePage() {
       <Link to="/" aria-label="TontineKit home"><Brand /></Link>
       <nav className="home-nav" aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
-        <Link to="/privacy">Privacy</Link>
+        <Link to="/security">Security</Link>
+        <Link to="/impact">Impact</Link>
         <Link to="/signet">Bitcoin Signet</Link>
         <Link to="/terms">Terms</Link>
       </nav>
       <div className="home-actions">
         <Link className="home-signin" to={workspacePath}>{user ? 'Open workspace' : 'Sign in'}</Link>
-        {!user && <Link className="home-create" to="/signup">Create account <ArrowRight size={15} /></Link>}
+        {!user && <><Link className="home-create" to="/signup">Create account <ArrowRight size={15} /></Link><Link className="home-create" to="/judge"><FlaskConical size={15}/> Judge mode</Link></>}
       </div>
     </header>
 
@@ -35,7 +36,7 @@ export function HomePage() {
         <p>Organize contribution schedules, member records, and XOF entries for your savings circle—in one private workspace.</p>
         <div className="hero-actions">
           <Link className="hero-primary" to={workspacePath}>{user ? 'Open workspace' : 'Sign in'} <ArrowRight size={17} /></Link>
-          {!user && <Link className="hero-secondary" to="/signup">Create an account</Link>}
+          {!user && <><Link className="hero-secondary" to="/signup">Create an account</Link><Link className="hero-secondary" to="/judge">Try judge mode <ArrowRight size={14}/></Link></>}
         </div>
         <div className="hero-detail"><span><Fingerprint size={17} /> Private to your account</span><span><Check size={17} /> Organizer-managed records</span></div>
       </div>
@@ -78,7 +79,8 @@ export function HomePage() {
     <section className="home-guides" aria-labelledby="guides-title">
       <div className="guides-intro"><h2 id="guides-title">Know how your records work.</h2><p>Clear explanations for privacy, Signet wallet proof, and service terms.</p></div>
       <div className="guide-list">
-        <Link to="/privacy"><span><b>Privacy</b><small>What TontineKit stores and how it is used.</small></span><ArrowRight size={18} /></Link>
+        <Link to="/security"><span><b>Security model</b><small>What the app protects and what it cannot guarantee.</small></span><ArrowRight size={18} /></Link>
+        <Link to="/impact"><span><b>Impact hypothesis</b><small>Who it is for and what a pilot should measure.</small></span><ArrowRight size={18} /></Link>
         <Link to="/signet"><span><b>Bitcoin Signet</b><small>How wallet-approved test payments work.</small></span><ArrowRight size={18} /></Link>
         <Link to="/terms"><span><b>Terms of use</b><small>The current service scope and its limits.</small></span><ArrowRight size={18} /></Link>
       </div>
@@ -90,7 +92,7 @@ export function HomePage() {
     </section>
 
     <footer className="home-footer">
-      <div className="footer-main"><Link to="/" aria-label="TontineKit home"><Brand /></Link><div className="footer-links"><Link to="/privacy">Privacy</Link><Link to="/signet">Bitcoin Signet</Link><Link to="/terms">Terms</Link><Link to="/help">Help</Link>{!user && <Link to="/signin">Sign in</Link>}</div></div>
+      <div className="footer-main"><Link to="/" aria-label="TontineKit home"><Brand /></Link><div className="footer-links"><Link to="/security">Security</Link><Link to="/impact">Impact</Link><Link to="/signet">Bitcoin Signet</Link><Link to="/terms">Terms</Link><Link to="/help">Help</Link>{!user && <Link to="/signin">Sign in</Link>}</div></div>
       <p className="testnet-note">XOF contributions are organizer-entered records, not Bitcoin transfers. Optional Bitcoin transfers use Signet only; Signet coins have no real-world value.</p>
       <span className="copyright">© 2026 TontineKit</span>
     </footer>
