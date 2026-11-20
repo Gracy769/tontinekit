@@ -10,6 +10,7 @@ export function readCachedCircles(uid: string): Circle[] { try { return JSON.par
 export function readDrafts(uid: string): ContributionDraft[] { try { return JSON.parse(localStorage.getItem(draftKey(uid)) ?? '[]') as ContributionDraft[] } catch { return [] } }
 function writeDrafts(uid: string, drafts: ContributionDraft[]) { localStorage.setItem(draftKey(uid), JSON.stringify(drafts)); notify() }
 export function draftCount(uid: string) { return readDrafts(uid).length }
+export function clearOfflineDrafts(uid: string) { localStorage.removeItem(draftKey(uid)); notify() }
 export async function recordContribution(uid: string, groupId: string, body: ContributionDraft['body']) {
   const request = { ...body, clientRequestId: body.clientRequestId || crypto.randomUUID() }
   try { return { queued: false as const, contribution: (await api.addContribution(groupId, request)).contribution } }
