@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowRight, Bell, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, ChartNoAxesCombined, FileBarChart2, X, CalendarDays, CircleUserRound, History, Scale, FileUp } from 'lucide-react'
+import { ArrowRight, Bell, ChevronDown, CircleHelp, Clock3, Coins, Download, FileText, Fingerprint, LayoutDashboard, LockKeyhole, LogOut, Mail, Menu, Plus, Search, Settings2, ShieldCheck, Users, ChartNoAxesCombined, FileBarChart2, X, CalendarDays, CircleUserRound, History, Scale, FileUp } from 'lucide-react'
 import type { Circle, Contribution } from '../lib/api'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
@@ -165,7 +165,7 @@ export function Dashboard() {
         </div>
       </header>
       <div className="content-wrap">
-        {judgeMode && <div className="judge-readonly-banner" role="status"><span className="judge-readonly-mark"><ShieldCheck size={17}/></span><span className="judge-readonly-copy"><b>Fictional sample workspace</b><span>Read-only account · circle records cannot be changed</span></span><span className="judge-readonly-tag">JUDGE MODE</span></div>}
+        {judgeMode && <div className="judge-readonly-banner" role="status"><span className="judge-readonly-mark"><LockKeyhole size={16}/></span><span className="judge-readonly-copy"><b>Fictional sample workspace</b><span>Circle records are locked in this sample account.</span></span><span className="judge-readonly-tag">READ ONLY</span></div>}
         {!isOnline && <div className="offline-banner" role="status">Offline mode · cached circles are available. New contribution records will be saved on this device and synced when the connection returns.</div>}
         {page === 'app' && <section className="welcome-row"><div><div className="eyebrow">{formatHeaderDate()}</div><h1>Good day, {firstName(user?.displayName || user?.email || 'there')} <span className="greeting-spark">✳</span></h1><p>Here’s what’s happening in your savings circles.</p></div><button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button></section>}
         {['circles', 'activity'].includes(page) && <section className="welcome-row"><div><div className="eyebrow">YOUR SAVINGS WORKSPACE</div><h1>{title}</h1><p>{page === 'circles' ? 'Manage circles, members, contribution schedules, and rotation plans.' : 'Review the contribution timeline across your circles.'}</p></div>{page === 'circles' && <button className="primary-button compact" onClick={() => setShowGroup(true)}><Plus size={17} /> New circle</button>}</section>}
