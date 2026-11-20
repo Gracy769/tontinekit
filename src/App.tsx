@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext'
-import { AuthPage } from './auth/AuthPage'
-import { Dashboard } from './dashboard/Dashboard'
-import { HomePage } from './landing/HomePage'
-import { PrivacyPage } from './legal/PrivacyPage'
-import { TermsPage } from './legal/TermsPage'
-import { SignetPage } from './legal/SignetPage'
-import { HelpPage } from './legal/HelpPage'
 import { I18nProvider } from './i18n/I18nContext'
-import { InvitePage } from './dashboard/InvitePage'
-import { JudgePage } from './landing/JudgePage'
-import { SecurityPage } from './legal/SecurityPage'
-import { ImpactPage } from './legal/ImpactPage'
+
+const AuthPage = lazy(() => import('./auth/AuthPage').then((module) => ({ default: module.AuthPage })))
+const Dashboard = lazy(() => import('./dashboard/Dashboard').then((module) => ({ default: module.Dashboard })))
+const HomePage = lazy(() => import('./landing/HomePage').then((module) => ({ default: module.HomePage })))
+const PrivacyPage = lazy(() => import('./legal/PrivacyPage').then((module) => ({ default: module.PrivacyPage })))
+const TermsPage = lazy(() => import('./legal/TermsPage').then((module) => ({ default: module.TermsPage })))
+const SignetPage = lazy(() => import('./legal/SignetPage').then((module) => ({ default: module.SignetPage })))
+const HelpPage = lazy(() => import('./legal/HelpPage').then((module) => ({ default: module.HelpPage })))
+const InvitePage = lazy(() => import('./dashboard/InvitePage').then((module) => ({ default: module.InvitePage })))
+const JudgePage = lazy(() => import('./landing/JudgePage').then((module) => ({ default: module.JudgePage })))
+const SecurityPage = lazy(() => import('./legal/SecurityPage').then((module) => ({ default: module.SecurityPage })))
+const ImpactPage = lazy(() => import('./legal/ImpactPage').then((module) => ({ default: module.ImpactPage })))
 
 function Gate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -22,7 +24,7 @@ function Gate({ children }: { children: ReactNode }) {
 
 function AppRoutes() {
   const { user } = useAuth()
-  return <Routes>
+  return <Suspense fallback={<div className="page-loading" role="status"><span className="loading-mark">t</span><span>Loading page…</span></div>}><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/signin" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
     <Route path="/signup" element={user ? <Navigate to="/app" replace /> : <AuthPage />} />
@@ -37,7 +39,7 @@ function AppRoutes() {
     <Route path="/terms" element={<TermsPage />} />
     <Route path="/help" element={<HelpPage />} />
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>
+  </Routes></Suspense>
 }
 
 export default function App() {
