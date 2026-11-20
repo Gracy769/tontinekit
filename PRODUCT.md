@@ -12,7 +12,7 @@ Help an organizer answer: “Did the round add up, what remains outstanding, and
 
 ## Bitcoin’s role and boundary
 
-Bitcoin is an optional, non-custodial test-network integration in this MVP. A compatible wallet can send Signet sats, and the app can independently check a transaction ID and expected output against a public Signet explorer. This makes the Bitcoin interaction a real wallet-approved, on-chain workflow in the prototype. It does not settle an XOF contribution, establish local demand, or prove that a tontine payout happened. Signet coins have no real-world value. The project does not convert XOF to BTC or process real-fund payments.
+Bitcoin is an optional, non-custodial test-network integration in this MVP. From a closed cycle’s payout panel, a compatible wallet can send Signet sats and the resulting txid is associated with that cycle. The app checks the transaction ID and expected output against a public Signet explorer and represents delayed lookup as pending. This is a real wallet-approved, on-chain test workflow in the prototype. It does not settle an XOF contribution, establish local demand, or prove that an XOF payout happened. Signet coins have no real-world value. The project does not convert XOF to BTC or process real-fund payments.
 
 ## Current capabilities
 

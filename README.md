@@ -18,8 +18,8 @@ Bitcoin is an optional wallet integration. This MVP demonstrates a real wallet-a
 - Dedicated analytics with monthly contribution trends, per-circle comparisons, contribution-share donut, and top member records.
 - Flexible amounts and partial arrears, duplicate warnings, correction reasons, dated circle-rule versions, and payout-order fairness previews.
 - Cycle close-out with payout reconciliation and a printable close-out packet containing the saved rules, entry confirmation states, corrections, payout note, and any separate Signet receipt; CSV ledger preview/import; private note/image evidence; and a history-based cycle forecast.
-- Non-custodial Bitcoin Signet transfers through Sats Connect. The connected wallet controls the keys and asks the user to review the amount and network fee.
-- Signet transaction receipts can be attached to a closed payout after matching txid, recipient, and sats against the public Signet explorer. This record stays separate from XOF accounting.
+- Non-custodial Bitcoin Signet transfers through Sats Connect, available directly from a closed cycle’s payout panel. The wallet controls the keys and asks the user to review the recipient, amount, and network fee.
+- The wallet-returned txid is attached to that cycle. Receipts move through pending, seen/unconfirmed, confirmed, or rejected states after output checks against the public Signet explorer. A delayed explorer does not erase a successful wallet broadcast, and this record stays separate from XOF accounting.
 - Public Signet transaction lookup on the explainer page, so a judge can inspect a real transaction's outputs and confirmation state without installing a wallet. Arbitrary public transactions are not attributed to TontineKit or any circle.
 - Current-cycle contribution progress and a payout rotation planner with estimated pool size and turn dates.
 - Cloudflare Workers hosting and API; Neon Postgres stores circle records.
@@ -115,7 +115,7 @@ The only Worker secret required by the app is `DATABASE_URL`. Firebase ID tokens
 
 ## Bitcoin Signet transfers
 
-Connect a compatible wallet such as Xverse or UniSat through Sats Connect. Switch that wallet to Signet, enter a Signet recipient and satoshi amount, then review and approve in the wallet. The wallet constructs, signs, and broadcasts the transaction; TontineKit never receives a seed phrase or private key. The wallet displays its network fee before approval. These transfers are test-only and unrelated to the XOF savings ledger.
+From a closed cycle’s payout panel, connect a compatible wallet such as Xverse or UniSat through Sats Connect. TontineKit requests a Signet connection, checks the active network before each transfer, and asks you to enter the recipient’s Signet address and a satoshi amount. Review and approve in the wallet; the wallet constructs, signs, and broadcasts the transaction and displays its network fee. TontineKit never receives a seed phrase or private key. The resulting txid is saved to the selected cycle and checked against the explorer. If the explorer is delayed, the receipt stays pending and can be refreshed or saved again; do not resend the payment. These transfers are test-only and separate from the XOF savings ledger.
 
 ## Security model and threat boundaries
 
