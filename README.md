@@ -1,11 +1,32 @@
-# TontineKit
+<p align="center">
+  <img src="public/favicon.svg" alt="TontineKit logo" width="96" height="96" />
+</p>
 
-Clear, private records for community savings circles.
+<h1 align="center">TontineKit</h1>
+
+<p align="center">Clear records for community savings circles.</p>
+
+<p align="center">
+  <img alt="Bitcoin Signet" src="https://img.shields.io/badge/Bitcoin-Signet-orange" />
+  <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Hosting-Cloudflare%20Workers-f38020" />
+  <img alt="Firebase Authentication" src="https://img.shields.io/badge/Auth-Firebase-ffca28" />
+  <img alt="Neon Postgres" src="https://img.shields.io/badge/Database-Neon-00e599" />
+</p>
+
+---
+
+## Live Video Walkthrough
+
+<!-- Upload the final demo video to GitHub or Devpost, then replace this note with its link or embed. -->
+
+<p align="center"><em>Video walkthrough will be added here.</em></p>
+
+---
 
 TontineKit helps a circle organizer keep contribution schedules, member records, and a shared ledger in one place. The interface is designed for a quick, low-friction workflow on a phone or laptop.
 
-**Current build:** [tontinekit.graceperez769.workers.dev](https://tontinekit.graceperez769.workers.dev)  
-Bitcoin is an optional wallet integration. This MVP demonstrates a real wallet-approved Signet send and independently checked transaction receipt; Signet is test-only. XOF entries remain a separate organizer ledger, and Bitcoin does not verify cash/mobile contributions or an XOF payout.
+**Live app:** [tontinekit.graceperez769.workers.dev](https://tontinekit.graceperez769.workers.dev) · **Judge mode:** [Open fictional read-only sample](https://tontinekit.graceperez769.workers.dev/judge)
+Bitcoin is optional. The app supports wallet-approved Bitcoin Signet sends with an independently checked test-network receipt. XOF entries remain a separate organizer ledger; Bitcoin does not verify cash/mobile contributions or an XOF payout. Signet coins have no real-world value.
 
 ## What works in this MVP
 
@@ -28,7 +49,7 @@ The XOF ledger and Bitcoin transaction path are intentionally separate. Signet d
 
 ## Demo and submission
 
-Use the public [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) entry point for a one-click, read-only fictional workspace. It opens Overview directly; there is no automatic walkthrough. The Worker blocks record changes for that shared account. To try creating or changing records, create a separate organizer account from the Judge Mode page; use fictional names and amounts there. Local organizer/member rehearsal passwords and invitation links remain in the ignored `DEMO_CREDENTIALS.local.txt`. See [`DEMO.md`](DEMO.md) for a manual three-minute video outline. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
+Use the public [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) entry point for a one-click, read-only fictional workspace. It opens Overview directly; there is no automatic walkthrough. The Worker blocks record changes for that shared account. To try creating or changing records, create a separate organizer account from the Judge Mode page; use fictional names and amounts there. Local organizer/member rehearsal passwords and invitation links remain in the ignored `DEMO_CREDENTIALS.local.txt`. See [`docs/DEMO.md`](docs/DEMO.md) for the demo guide. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
 
 The target user and pain point remain hypotheses; no organizer interviews have been completed. See the [impact and pilot measurement plan](https://tontinekit.graceperez769.workers.dev/impact) for public context, limitations, and what to measure next.
 
@@ -62,6 +83,17 @@ The browser authenticates with Firebase. The Worker verifies each Firebase ID to
 - Cloudflare Workers with Static Assets
 - Neon Postgres using the serverless driver
 - Sats Connect Bitcoin wallet connection and Signet transaction requests
+
+## Repository layout
+
+```text
+src/             React application and UI
+worker/          Cloudflare Worker API
+migrations/      Neon Postgres schema migrations
+public/brand/    TontineKit project artwork
+docs/            Product notes and demo guide
+scripts/         Database and demo utilities
+```
 
 ## Run locally
 
