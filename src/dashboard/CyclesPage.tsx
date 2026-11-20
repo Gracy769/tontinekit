@@ -6,7 +6,14 @@ import { useI18n } from '../i18n/I18nContext'
 import { cacheCircles, readCachedCircles, recordContribution } from '../lib/offline'
 
 const money = (n: number) => `${new Intl.NumberFormat('fr-SN').format(n)} XOF`
-const date = (value: string) => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
+const dateOnly = (value: string) => value.slice(0, 10)
+const date = (value: string | null | undefined) => {
+  if (!value) return '—'
+  const normalized = dateOnly(value)
+  const parsed = new Date(`${normalized}T12:00:00.000Z`)
+  if (!Number.isFinite(parsed.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parsed)
+}
 export function CyclesPage() {
   const { user } = useAuth(); const { t } = useI18n()
   const [groups, setGroups] = useState<Circle[]>([]); const [groupId, setGroupId] = useState(''); const [cycles, setCycles] = useState<CircleCycle[]>([])
@@ -32,10 +39,11 @@ export function CyclesPage() {
   const downloadCalendar = () => {
     if (!selected) return
     const events = cycles.filter((cycle) => cycle.dueAt >= new Date().toISOString().slice(0, 10)).slice(0, 8).map((cycle) => {
-      const stamp = `${cycle.dueAt.replaceAll('-', '')}T090000`
+      const cycleDate = dateOnly(cycle.dueAt)
+      const stamp = `${cycleDate.replaceAll('-', '')}T090000`
       const summary = icsEscape(`${selected.name} contribution due`)
       const description = icsEscape(`${money(selected.contributionXof)} · Organizer-entered records are not payment confirmations.`)
-      return `BEGIN:VEVENT\nUID:${cycle.id}@tontinekit\nDTSTAMP:${new Date().toISOString().replaceAll('-', '').replaceAll(':', '').replace(/\.\d+Z$/, 'Z')}\nDTSTART:${stamp}\nDTEND:${cycle.dueAt.replaceAll('-', '')}T093000\nSUMMARY:${summary}\nDESCRIPTION:${description}\nEND:VEVENT`
+      return `BEGIN:VEVENT\nUID:${cycle.id}@tontinekit\nDTSTAMP:${new Date().toISOString().replaceAll('-', '').replaceAll(':', '').replace(/\.\d+Z$/, 'Z')}\nDTSTART:${stamp}\nDTEND:${cycleDate.replaceAll('-', '')}T093000\nSUMMARY:${summary}\nDESCRIPTION:${description}\nEND:VEVENT`
     })
     const blob = new Blob([`BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//TontineKit//Cycles//EN\nCALSCALE:GREGORIAN\n${events.join('\n')}\nEND:VCALENDAR`], { type: 'text/calendar;charset=utf-8' })
     const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${selected.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-schedule.ics`; link.click(); URL.revokeObjectURL(link.href)
