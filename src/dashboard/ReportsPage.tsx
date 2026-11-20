@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Download, FileText } from 'lucide-react'
-import { api, type ReportContribution } from '../lib/api'
+import { Download, FileText, Flag, MessageSquareText } from 'lucide-react'
+import { api, type ContributionDispute, type ReportContribution } from '../lib/api'
 
 const amount = (n: number) => `${new Intl.NumberFormat('fr-SN').format(n)} XOF`
 const date = (s: string) => new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(s))
@@ -15,10 +15,26 @@ export function ReportsPage() {
   useEffect(() => { void refresh() }, [])
   return <div className="content-wrap dashboard-page"><div className="page-title-row"><div><div className="eyebrow">WORKSPACE RECORDS</div><h1>Reports</h1><p>Review and export contribution records across all your circles.</p></div><button className="primary-button compact" onClick={() => csv(rows)} disabled={!rows.length}><Download size={16}/> Export CSV</button></div>
     {error && <div className="page-alert" role="alert">{error}</div>}{hasMore && <div className="page-alert">Showing the latest 1,000 records. Narrowing by circle will be available in a later update.</div>}
+    <DisputesInbox />
     <section className="section-card report-card"><div className="card-heading"><div><h2>All contributions</h2><p>{rows.length} records · XOF · Entered and confirmed states shown separately</p></div><FileText size={19} color="#8393a9"/></div>{loading ? <div className="loading-state">Loading records…</div> : rows.length ? <div className="table-scroll"><table><thead><tr><th>MEMBER</th><th>CIRCLE</th><th>DATE</th><th>STATUS</th><th>NOTE</th><th className="amount-col">AMOUNT</th><th>ACTIONS</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td><b>{r.memberName}</b></td><td>{r.circleName}</td><td>{date(r.createdAt)}</td><td>{r.confirmedAt ? `Member confirmed · ${date(r.confirmedAt)}` : 'Entered · not confirmed'}</td><td>{r.note || '—'}</td><td className="amount-col"><b>{amount(r.amountXof)}</b></td><td><div className="report-actions"><a className="tiny-action" href={`/app/receipt/${r.id}`} target="_blank" rel="noreferrer">Receipt</a><button className="tiny-action" onClick={() => setEditing(r)}>Correct</button><button className="tiny-action" onClick={() => setEvidence(r)}>Evidence</button></div></td></tr>)}</tbody></table></div> : <div className="empty-activity">No contribution records yet.</div>}</section>
     {editing && <CorrectionModal row={editing} close={() => setEditing(null)} save={async (body) => { await api.correctContribution(editing.id, body); setEditing(null); await refresh() }} />}
     {evidence && <EvidenceModal row={evidence} close={() => setEvidence(null)} />}
     <p className="analytics-note">These are organizer-entered records. A record does not confirm that money changed hands.</p></div>
+}
+function DisputesInbox() {
+  const [disputes, setDisputes] = useState<ContributionDispute[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [draft, setDraft] = useState<{ id: string; status: 'resolved' | 'dismissed' } | null>(null)
+  const [response, setResponse] = useState('')
+  const [busy, setBusy] = useState(false)
+  const refresh = async () => { try { setDisputes((await api.disputes()).disputes) } catch (reason) { setError(reason instanceof Error ? reason.message : 'Disputes could not load.') } finally { setLoading(false) } }
+  useEffect(() => { void refresh() }, [])
+  const save = async (event: React.FormEvent) => { event.preventDefault(); if (!draft) return; setBusy(true); setError(''); try { await api.updateDispute(draft.id, draft.status, response); setDraft(null); setResponse(''); await refresh() } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not update the dispute.') } finally { setBusy(false) } }
+  return <section className="section-card dispute-inbox"><div className="card-heading"><div><h2>Member-reported issues</h2><p>Review a specific entry, respond, and record how the issue was resolved.</p></div><Flag size={18} color="#8393a9"/></div>
+    {error && <div className="page-alert" role="alert">{error}</div>}{loading ? <div className="loading-state">Loading reports…</div> : disputes.length ? <div className="dispute-list">{disputes.map((dispute) => <article className="dispute-item" key={dispute.id}><div className="dispute-item-heading"><div><b>{dispute.memberName} · {amount(dispute.amountXof)}</b><span>{dispute.circleName} · entry {date(dispute.contributionCreatedAt)}</span></div><span className={`dispute-status ${dispute.status}`}>{dispute.status}</span></div><p>{dispute.explanation}</p>{dispute.organizerResponse && <div className="dispute-response"><b>Organizer response</b><span>{dispute.organizerResponse}</span></div>}{dispute.status === 'open' && (draft?.id === dispute.id ? <form className="dispute-response-form" onSubmit={(event) => void save(event)}><label>Response<textarea minLength={3} maxLength={500} value={response} onChange={(event) => setResponse(event.target.value)} required placeholder="Explain what you checked and what will happen next."/></label><div><button className="outline-button" type="button" onClick={() => setDraft(null)}>Cancel</button><button className="primary-button compact" disabled={busy || response.trim().length < 3}>{busy ? 'Saving…' : draft.status === 'resolved' ? 'Resolve with response' : 'Dismiss with response'} <MessageSquareText size={13}/></button></div></form> : <div className="dispute-actions"><button className="outline-button" onClick={() => { setDraft({ id: dispute.id, status: 'resolved' }); setResponse('') }}>Respond & resolve</button><button className="tiny-action" onClick={() => { setDraft({ id: dispute.id, status: 'dismissed' }); setResponse('') }}>Dismiss with explanation</button></div>)}</article>)}</div> : <div className="empty-activity">No member-reported issues yet.</div>}
+    <p className="analytics-note">Responses change the dispute status only. The original contribution remains in the ledger; use the audited correction flow separately if an amount needs to change.</p>
+  </section>
 }
 function EvidenceModal({ row, close }: { row: ReportContribution; close: () => void }) {
   const [privateNote, setNote] = useState(''); const [imageData, setImage] = useState(''); const [fileName, setFileName] = useState(''); const [existing, setExisting] = useState<import('../lib/api').Evidence[]>([]); const [error, setError] = useState(''); const [saved, setSaved] = useState('')

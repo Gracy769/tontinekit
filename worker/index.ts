@@ -170,6 +170,23 @@ export default {
         return ok({ confirmed: true })
       }
 
+      if (url.pathname === '/api/member/disputes' && request.method === 'GET') {
+        const disputes = await sql`SELECT d.id, d.contribution_id, d.group_id, d.member_id, g.name AS circle_name, m.display_name AS member_name, c.amount_xof, c.created_at AS contribution_created_at, d.explanation, d.status, d.organizer_response, d.created_at, d.updated_at FROM contribution_disputes d JOIN contributions c ON c.id = d.contribution_id JOIN circle_members m ON m.id = d.member_id JOIN circles g ON g.id = d.group_id WHERE d.opened_by_uid = ${uid} AND m.user_uid = ${uid} ORDER BY d.created_at DESC LIMIT 100`
+        return ok({ disputes: disputes.map(disputeJson) })
+      }
+
+      const memberDisputePath = url.pathname.match(/^\/api\/member\/contributions\/([0-9a-f-]{36})\/disputes$/i)
+      if (memberDisputePath && request.method === 'POST') {
+        const body = await readBody(request)
+        const explanation = cleanText(body.explanation, 500)
+        if (!explanation || explanation.length < 5) return fail('Explain what looks incorrect (5–500 characters).', 400)
+        const entry = await sql`SELECT c.id, c.group_id, c.member_id, g.name AS circle_name, m.display_name AS member_name, c.amount_xof, c.created_at AS contribution_created_at FROM contributions c JOIN circle_members m ON m.id = c.member_id JOIN circles g ON g.id = c.group_id WHERE c.id = ${memberDisputePath[1]} AND m.user_uid = ${uid} LIMIT 1`
+        if (!entry.length) return fail('Contribution not found for your account.', 404)
+        const added = await sql`INSERT INTO contribution_disputes(group_id, contribution_id, member_id, opened_by_uid, explanation) VALUES (${entry[0].group_id}, ${entry[0].id}, ${entry[0].member_id}, ${uid}, ${explanation}) RETURNING id, contribution_id, group_id, member_id, explanation, status, organizer_response, created_at, updated_at`
+        await sql`INSERT INTO circle_audit_events(group_id, actor_uid, member_id, contribution_id, event_type, details) VALUES (${entry[0].group_id}, ${uid}, ${entry[0].member_id}, ${entry[0].id}, 'contribution.disputed', ${JSON.stringify({ disputeId: added[0].id, explanation })}::jsonb)`
+        return ok({ dispute: disputeJson({ ...added[0], circle_name: entry[0].circle_name, member_name: entry[0].member_name, amount_xof: entry[0].amount_xof, contribution_created_at: entry[0].contribution_created_at }) }, 201)
+      }
+
       const circleCyclesPath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/cycles$/i)
       if (circleCyclesPath && request.method === 'GET') {
         const groupId = circleCyclesPath[1]
@@ -184,7 +201,7 @@ export default {
         const memberOrder = members.map((m) => m.id)
         const payoutRows = await sql`SELECT payout_member_id, COUNT(*)::int AS count FROM circle_cycles WHERE group_id = ${groupId} AND closed_at IS NOT NULL AND payout_member_id IS NOT NULL GROUP BY payout_member_id`
         const payoutReceipts = await sql`SELECT id, cycle_id, payout_member_id, recipient_address, amount_sats, txid, confirmed, block_height, verified_at FROM cycle_signet_receipts WHERE group_id = ${groupId} ORDER BY created_at DESC`
-        return ok({ group: { id: circle[0].id, name: circle[0].name, contributionXof: plannedXof, frequency: circle[0].frequency, dueDay: Number(circle[0].due_day) }, payoutCounts: Object.fromEntries(payoutRows.map((p) => [p.payout_member_id, Number(p.count)])), cycles: cycles.map((cycle) => { const cyclePlanned = Number(cycle.planned_contribution_xof); const cycleTarget = cyclePlanned * Number(cycle.planned_member_count); return { id: cycle.id, dueAt: cycle.due_date, payoutAt: cycle.payout_date, targetXof: cycleTarget, closedAt: cycle.closed_at, payoutMemberId: cycle.payout_member_id, payoutAmountXof: cycle.payout_amount_xof == null ? null : Number(cycle.payout_amount_xof), closeNote: cycle.close_note, signetReceipts: payoutReceipts.filter((receipt) => receipt.cycle_id === cycle.id).map(signetReceiptJson), memberOrder, catchupPlans: plans.filter((p) => p.cycle_id === cycle.id).map((p) => ({ memberId: p.member_id, plan: p.plan, targetDate: p.target_date })), members: members.map((member) => { const memberEntries = entries.filter((entry) => entry.cycle_id === cycle.id && entry.member_id === member.id); const contribution = memberEntries.at(0); const totalAmount = memberEntries.reduce((sum, entry) => sum + Number(entry.amount_xof), 0); const confirmed = memberEntries.length > 0 && memberEntries.every((x) => Boolean(x.confirmed_at)); return { id: member.id, name: member.display_name, status: memberEntries.length ? (totalAmount < cyclePlanned ? 'partial' : confirmed ? 'paid' : 'awaiting-confirmation') : (String(cycle.due_date) < todayIso() ? 'late' : 'pending'), contribution: contribution ? { id: contribution.id, amountXof: totalAmount, note: contribution.note, createdAt: contribution.created_at, confirmedAt: confirmed ? contribution.confirmed_at : null } : null } }) } }) })
+        return ok({ group: { id: circle[0].id, name: circle[0].name, contributionXof: plannedXof, frequency: circle[0].frequency, dueDay: Number(circle[0].due_day) }, payoutCounts: Object.fromEntries(payoutRows.map((p) => [p.payout_member_id, Number(p.count)])), cycles: cycles.map((cycle) => { const cyclePlanned = Number(cycle.planned_contribution_xof); const cycleTarget = cyclePlanned * Number(cycle.planned_member_count); return { id: cycle.id, dueAt: cycle.due_date, payoutAt: cycle.payout_date, targetXof: cycleTarget, closedAt: cycle.closed_at, payoutMemberId: cycle.payout_member_id, payoutAmountXof: cycle.payout_amount_xof == null ? null : Number(cycle.payout_amount_xof), closeNote: cycle.close_note, signetReceipts: payoutReceipts.filter((receipt) => receipt.cycle_id === cycle.id).map(signetReceiptJson), memberOrder, catchupPlans: plans.filter((p) => p.cycle_id === cycle.id).map((p) => ({ memberId: p.member_id, plan: p.plan, targetDate: p.target_date })), entries: entries.filter((entry) => entry.cycle_id === cycle.id).map((entry) => ({ id: entry.id, memberId: entry.member_id, memberName: entry.member_name, amountXof: Number(entry.amount_xof), note: entry.note, createdAt: entry.created_at, cycleId: entry.cycle_id, confirmedAt: entry.confirmed_at })), members: members.map((member) => { const memberEntries = entries.filter((entry) => entry.cycle_id === cycle.id && entry.member_id === member.id); const contribution = memberEntries.at(0); const totalAmount = memberEntries.reduce((sum, entry) => sum + Number(entry.amount_xof), 0); const confirmed = memberEntries.length > 0 && memberEntries.every((x) => Boolean(x.confirmed_at)); return { id: member.id, name: member.display_name, status: memberEntries.length ? (totalAmount < cyclePlanned ? 'partial' : confirmed ? 'paid' : 'awaiting-confirmation') : (String(cycle.due_date) < todayIso() ? 'late' : 'pending'), contribution: contribution ? { id: contribution.id, amountXof: totalAmount, note: contribution.note, createdAt: contribution.created_at, confirmedAt: confirmed ? contribution.confirmed_at : null } : null } }) } }) })
       }
 
       const closeCyclePath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/cycles\/([0-9a-f-]{36})\/close$/i)
@@ -268,12 +285,29 @@ export default {
         return ok({ token, expiresInDays: 7 }, 201)
       }
 
+      if (url.pathname === '/api/disputes' && request.method === 'GET') {
+        const disputes = await sql`SELECT d.id, d.contribution_id, d.group_id, d.member_id, g.name AS circle_name, m.display_name AS member_name, c.amount_xof, c.created_at AS contribution_created_at, d.explanation, d.status, d.organizer_response, d.created_at, d.updated_at FROM contribution_disputes d JOIN contributions c ON c.id = d.contribution_id JOIN circle_members m ON m.id = d.member_id JOIN circles g ON g.id = d.group_id WHERE g.owner_uid = ${uid} ORDER BY (d.status = 'open') DESC, d.created_at DESC LIMIT 100`
+        return ok({ disputes: disputes.map(disputeJson) })
+      }
+
+      const resolveDisputePath = url.pathname.match(/^\/api\/disputes\/([0-9a-f-]{36})$/i)
+      if (resolveDisputePath && request.method === 'PATCH') {
+        const body = await readBody(request)
+        const status = body.status === 'resolved' || body.status === 'dismissed' ? body.status : null
+        const organizerResponse = cleanText(body.organizerResponse, 500)
+        if (!status || !organizerResponse || organizerResponse.length < 3) return fail('Choose a resolution status and explain the organizer response (3–500 characters).', 400)
+        const updated = await sql`UPDATE contribution_disputes d SET status = ${status}, organizer_response = ${organizerResponse}, resolved_by_uid = ${uid}, resolved_at = NOW(), updated_at = NOW() FROM circles g WHERE d.id = ${resolveDisputePath[1]} AND g.id = d.group_id AND g.owner_uid = ${uid} AND d.status = 'open' RETURNING d.id, d.group_id, d.member_id, d.contribution_id`
+        if (!updated.length) return fail('Open dispute not found. Refresh the list and try again.', 409)
+        await sql`INSERT INTO circle_audit_events(group_id, actor_uid, member_id, contribution_id, event_type, details) VALUES (${updated[0].group_id}, ${uid}, ${updated[0].member_id}, ${updated[0].contribution_id}, 'contribution.dispute_updated', ${JSON.stringify({ disputeId: updated[0].id, status, organizerResponse })}::jsonb)`
+        return ok({ updated: true })
+      }
+
       const groupAuditPath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/audit$/i)
       if (groupAuditPath && request.method === 'GET') {
         const owns = await sql`SELECT id FROM circles WHERE id = ${groupAuditPath[1]} AND owner_uid = ${uid} LIMIT 1`
         if (!owns.length) return fail('Circle not found.', 404)
-        const events = await sql`SELECT e.id, e.event_type, e.details, e.created_at, m.display_name AS member_name FROM circle_audit_events e LEFT JOIN circle_members m ON m.id = e.member_id WHERE e.group_id = ${groupAuditPath[1]} ORDER BY e.created_at DESC LIMIT 250`
-        return ok({ events: events.map((event) => ({ id: event.id, type: event.event_type, details: event.details, createdAt: event.created_at, memberName: event.member_name })) })
+        const events = await sql`SELECT e.id, e.contribution_id, e.event_type, e.details, e.created_at, m.display_name AS member_name FROM circle_audit_events e LEFT JOIN circle_members m ON m.id = e.member_id WHERE e.group_id = ${groupAuditPath[1]} ORDER BY e.created_at DESC LIMIT 250`
+        return ok({ events: events.map((event) => ({ id: event.id, contributionId: event.contribution_id, type: event.event_type, details: event.details, createdAt: event.created_at, memberName: event.member_name })) })
       }
 
       const correctionPath = url.pathname.match(/^\/api\/contributions\/([0-9a-f-]{36})$/i)
@@ -296,7 +330,8 @@ export default {
       if (receiptPath && request.method === 'GET') {
         const rows = await sql`SELECT c.id, c.amount_xof, c.note, c.created_at, c.confirmed_at, m.display_name AS member_name, g.id AS group_id, g.name AS circle_name, g.owner_uid, m.user_uid FROM contributions c JOIN circle_members m ON m.id = c.member_id JOIN circles g ON g.id = c.group_id WHERE c.id = ${receiptPath[1]} AND (g.owner_uid = ${uid} OR m.user_uid = ${uid}) LIMIT 1`
         if (!rows.length) return fail('Receipt not found.', 404)
-        return ok({ receipt: { id: rows[0].id, amountXof: Number(rows[0].amount_xof), note: rows[0].note, createdAt: rows[0].created_at, confirmedAt: rows[0].confirmed_at, memberName: rows[0].member_name, circleName: rows[0].circle_name, confirmation: rows[0].confirmed_at ? 'member-confirmed' : 'organizer-recorded' } })
+        const history = await sql`SELECT event_type, details, created_at FROM circle_audit_events WHERE group_id = ${rows[0].group_id} AND contribution_id = ${rows[0].id} AND event_type IN ('contribution.corrected', 'contribution.confirmed') ORDER BY created_at ASC`
+        return ok({ receipt: { id: rows[0].id, amountXof: Number(rows[0].amount_xof), note: rows[0].note, createdAt: rows[0].created_at, confirmedAt: rows[0].confirmed_at, memberName: rows[0].member_name, circleName: rows[0].circle_name, confirmation: rows[0].confirmed_at ? 'member-confirmed' : 'organizer-recorded', history: history.map((event) => ({ type: event.event_type, details: event.details, createdAt: event.created_at })) } })
       }
 
       const memberPath = url.pathname.match(/^\/api\/groups\/([0-9a-f-]{36})\/members$/i)
@@ -462,6 +497,9 @@ function positiveInteger(value: unknown): number | null {
 }
 function contributionJson(row: Record<string, unknown>) {
   return { id: row.id, memberId: row.member_id, memberName: row.member_name, circleName: row.circle_name, amountXof: Number(row.amount_xof), note: row.note, createdAt: row.created_at, cycleId: row.cycle_id, confirmedAt: row.confirmed_at }
+}
+function disputeJson(row: Record<string, unknown>) {
+  return { id: row.id, contributionId: row.contribution_id, groupId: row.group_id, circleName: row.circle_name, memberId: row.member_id, memberName: row.member_name, amountXof: Number(row.amount_xof), contributionCreatedAt: row.contribution_created_at, explanation: row.explanation, status: row.status, organizerResponse: row.organizer_response, createdAt: row.created_at, updatedAt: row.updated_at }
 }
 function signetReceiptJson(row: Record<string, unknown>) {
   return { id: row.id, cycleId: row.cycle_id, payoutMemberId: row.payout_member_id, recipientAddress: row.recipient_address, amountSats: Number(row.amount_sats), txid: row.txid, confirmed: Boolean(row.confirmed), blockHeight: row.block_height == null ? null : Number(row.block_height), verifiedAt: row.verified_at, network: 'Signet', explorerUrl: `https://mempool.space/signet/tx/${encodeURIComponent(String(row.txid))}` }

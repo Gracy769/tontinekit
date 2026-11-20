@@ -17,9 +17,10 @@ Bitcoin is an optional, non-custodial test-network integration in this MVP. A co
 ## Current capabilities
 
 - Firebase email/password and Google authentication for organizers and invited members.
-- Owner-scoped circle, member, cycle, contribution, correction, evidence, and audit records in Neon Postgres.
+- Owner-scoped circle, member, cycle, contribution, correction, evidence, dispute, and audit records in Neon Postgres.
 - Weekly/monthly schedules, flexible XOF contributions, arrears plans, duplicate warnings, member confirmations, and dated rules.
-- Cycle reconciliation, recorded payout recipient/amount, downloadable statement, CSV import/export, analytics, reports, and timing forecast.
+- Cycle reconciliation and printable close-out packet with rules, entry states, corrections, payout, and separate Signet receipts; CSV import/export, analytics, reports, and timing forecast.
+- Members can report an issue against their own contribution; an organizer can respond and resolve or dismiss it without changing the original entry. Authenticated member receipts include their entry's correction history.
 - Optional Sats Connect wallet flow for Bitcoin Signet sends and receipt verification.
 - A public Signet transaction lookup for judges without a wallet; arbitrary transactions are not attributed to a circle or TontineKit.
 - A public, fictional, read-only judge account. Users who want to create or edit records can use their own separate organizer account.
@@ -34,4 +35,4 @@ Bitcoin is an optional, non-custodial test-network integration in this MVP. A co
 
 ## Measures for a future pilot
 
-With informed consent, compare round-reconciliation time, missing/duplicate discrepancies, correction frequency, and task completion on a mid-range phone or slow connection. Record sample size, dates, and method; do not treat a small sample as population evidence.
+With informed consent, a small initial pilot could invite 5–8 volunteer circle organizers in Dakar. Each could reconcile one completed round using their usual method and TontineKit. Compare median and range of reconciliation minutes; count missing/duplicate records against a reference ledger agreed with the organizer; record corrections by reason; and measure completion, errors, and load time for core tasks on a mid-range phone under a throttled connection. This proposed, purposive sample would test workflow fit, not represent all Senegalese circles. No pilot has been run.

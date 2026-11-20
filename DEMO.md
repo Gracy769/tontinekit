@@ -2,7 +2,7 @@
 
 ## One-click judge mode
 
-Open [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) and click **Open judge mode**. It signs this browser into a dedicated, read-only Firebase demo identity and opens a guided tour. This identity is separate from personal accounts; the Worker rejects writes for its UID. All circle names, member names, XOF records, corrections, and close-outs are fictional. The demo login is public by design for reviewers, so it contains no personal records.
+Open [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) and click **Open sample workspace**. It signs this browser into a dedicated, read-only Firebase demo identity and opens the Overview directly. This identity is separate from personal accounts; the Worker rejects writes for its UID. All circle names, member names, XOF records, corrections, and close-outs are fictional. The demo login is public by design for reviewers, so it contains no personal records.
 
 The shared sample is read-only so reviewers do not overwrite one another's data. To try the editable workflow, use **Create interactive account** on the Judge Mode page. That creates a separate, private organizer account where you can use fictional names and amounts and exercise circle creation, member setup, entries, corrections, and close-out. Do not put real people's data in a hackathon demo account.
 
@@ -10,14 +10,14 @@ The owner-only organizer/member credentials and expiring invite for rehearsing m
 
 1. Click the Judge mode button. The banner labels the fictional records and confirms the account is read-only.
 2. Start on Overview to show recorded XOF, circle/member counts, and recent entries.
-3. Open **Cycles & reminders** and select **Dakar Market Savings**. Explain one partial entry, its outstanding amount, and the separate member-confirmation status. Show the closed-round reconciliation and download the statement.
-4. Open **Reports** and **Circle history** to show a reasoned correction with retained before/after values. This is the clearest trust workflow: the organizer can explain what changed and why.
+3. Open **Cycles & reminders** and select **Dakar Market Savings**. Explain one partial entry, its outstanding amount, and the separate member-confirmation status. Download the HTML close-out packet; open it in a browser and print or save as PDF to show the rules, entry states, corrections, payout, and any separate Signet receipt.
+4. Open **Reports** and **Circle history** to show a reasoned correction with retained before/after values. If rehearsing with the private local member account, flag an entry from **My memberships**, then show the organizer's **Member-reported issues** inbox. The issue records a response without editing the entry; corrections use the separate audited correction flow.
 5. Open **Bitcoin Signet**. If you have a compatible wallet and test coins, demonstrate the wallet-approved transfer from **Signet payments**. Without a wallet, use the public block explorer link on the Signet page, choose a real transaction, paste its txid into the lookup, and show the returned outputs and confirmation state. State clearly that this arbitrary public transaction was not sent by TontineKit and is not linked to a circle or payout. A Signet confirmation proves only a test-network transaction; it does not prove an XOF contribution or payout, and we have not established that a Bitcoin rail is needed for this use case.
 6. Finish on **Security model** and **Impact hypothesis**. State that there have been no interviews or pilot measurements. Use **Rules & fairness**, **Import ledger**, or the separate member login only if time remains.
 
 For a demonstration of member invitations and confirmation, use the owner-only accounts locally: open the pending invite URL, sign in as the Guest invitee, and accept it; then sign in as the linked Member demo and confirm only that member's own entry. The public judge account stays read-only.
 
-The circles and their member names are fictional. Organizer-entered contributions remain distinct from member confirmations and from bank/mobile settlement. Receipts, notes, and images are supporting information, not proof of settlement. Rotation, forecasts, imports, payout reconciliation, and catch-up plans organize records; none of them move funds.
+The circles and their member names are fictional. Organizer-entered contributions remain distinct from member confirmations and from bank/mobile settlement. A member contribution receipt requires that member's signed-in account (or the circle organizer) and shows only that entry plus its correction history. Notes and images are supporting information, not proof of settlement. Rotation, forecasts, imports, disputes, payout reconciliation, and catch-up plans organize records; none of them move funds.
 
 ## Three-minute video outline
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
 import './HomePage.css'
+import './HomePageA11y.css'
 
 const steps = [
   { number: '01', title: 'Set the rhythm', copy: 'Choose a weekly or monthly contribution schedule.', icon: CalendarDays },
@@ -63,7 +64,7 @@ export function HomePage() {
           <div className="mock-ledger"><div><b>Dakar Market Savings</b><span>Fictional · monthly · 5 members</span></div><div className="mock-ledger-row"><span className="mock-ledger-icon"><History size={16}/></span><span><b>Round reconciliation</b><small>Expected pool · recorded entries · remaining shortfall</small></span><strong>Review round <ArrowRight size={13}/></strong></div><div className="mock-boundary"><ShieldCheck size={13}/> Entries show what the organizer recorded; they do not confirm cash or mobile-money settlement.</div></div>
         </div>
       </div>
-      <p className="showcase-caption">Fictional sample values. Select “Explore the sample” to open the read-only judge walkthrough; create an account to try the workflow with your own records.</p>
+      <p className="showcase-caption">Fictional sample values. Open the read-only sample workspace to explore; create an account to try the workflow with your own records.</p>
     </section>
 
     <section className="home-process" id="how-it-works">

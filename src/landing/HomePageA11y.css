@@ -1,0 +1,81 @@
+/* Keep the homepage's compact sample dashboard readable without changing its layout or visual identity. */
+.home-page .showcase-label,
+.home-page .mock-topline,
+.home-page .mock-private,
+.home-page .mock-welcome>div>span,
+.home-page .mock-welcome p,
+.home-page .mock-welcome>a,
+.home-page .mock-stat>span,
+.home-page .mock-stat>i,
+.home-page .mock-stat>b small,
+.home-page .mock-ledger>div:first-child span,
+.home-page .mock-empty>small,
+.home-page .mock-empty>a,
+.home-page .mock-ledger-row>span:nth-child(2)>small,
+.home-page .mock-ledger-row>strong,
+.home-page .mock-boundary,
+.home-page .showcase-caption,
+.home-page .testnet-note,
+.home-page .copyright {
+  font-size: 10px;
+  color: #53657a;
+}
+
+.home-page .hero-detail span { color: #4e6b58; font-size: 11px; }
+.home-page .home-create { font-size: 11px; }
+.home-page .mock-ledger-row>strong,
+.home-page .mock-empty>a { color: #3156a1; }
+.home-page .mock-ledger>div:first-child>b { color: #31465f; font-size: 11px; }
+.home-page .mock-empty>b { color: #31465f; font-size: 10px; }
+.home-page .showcase-label,
+.home-page .step-top>span { color: #80612a; }
+.home-page .process-heading p,
+.home-page .guides-intro p,
+.home-page .guide-list>a small { color: #53657a; }
+.home-page .footer-links a { color: #53657a; font-size: 11px; }
+
+@media(max-width:600px) {
+  .home-page .home-nav a,
+  .home-page .home-create,
+  .home-page .home-signin,
+  .home-page .hero-secondary,
+  .home-page .hero-detail span,
+  .home-page .showcase-label,
+  .home-page .showcase-heading>a,
+  .home-page .mock-topline,
+  .home-page .mock-private,
+  .home-page .mock-welcome>div>span,
+  .home-page .mock-welcome p,
+  .home-page .mock-welcome>a,
+  .home-page .mock-stat>span,
+  .home-page .mock-stat>i,
+  .home-page .mock-stat>b small,
+  .home-page .mock-ledger>div:first-child>b,
+  .home-page .mock-empty>b,
+  .home-page .mock-ledger>div:first-child span,
+  .home-page .mock-empty>small,
+  .home-page .mock-empty>a,
+  .home-page .mock-ledger-row>span:nth-child(2)>b,
+  .home-page .mock-ledger-row>span:nth-child(2)>small,
+  .home-page .mock-ledger-row>strong,
+  .home-page .mock-boundary,
+  .home-page .showcase-caption,
+  .home-page .process-heading p,
+  .home-page .process-step p,
+  .home-page .guides-intro p,
+  .home-page .guide-list>a small,
+  .home-page .home-final-cta p,
+  .home-page .footer-links a,
+  .home-page .testnet-note,
+  .home-page .copyright {
+    font-size: 10px;
+    color: #53657a;
+  }
+
+  .home-page .mock-stat { min-height: 86px; }
+  .home-page .mock-stat>b { font-size: 16px; }
+  .home-page .showcase-caption { line-height: 1.6; }
+}
+
+.home-page .mock-ledger-row>strong,
+.home-page .mock-empty>a { color: #3156a1; }

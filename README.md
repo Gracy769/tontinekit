@@ -12,11 +12,12 @@ Bitcoin is an optional wallet integration. This MVP demonstrates a real wallet-a
 - Firebase email/password sign-up, sign-in, password reset, and Google sign-in.
 - Private circles with weekly or monthly XOF contribution schedules.
 - Member records and contribution entries, with totals, full-ledger CSV export, and dedicated activity and report pages.
-- Expiring invitation links, member-only views, and member confirmations kept distinct from organizer-entered contributions.
+- Expiring invitation links, member-only views, private entry receipts with correction history, and member confirmations kept distinct from organizer-entered contributions.
+- Member-reported entry disputes with an organizer response and resolution state; disputes do not modify the original contribution.
 - Scheduled cycles, copied reminders/calendar exports, offline contribution drafts with retry-safe sync, and a private circle audit trail.
 - Dedicated analytics with monthly contribution trends, per-circle comparisons, contribution-share donut, and top member records.
 - Flexible amounts and partial arrears, duplicate warnings, correction reasons, dated circle-rule versions, and payout-order fairness previews.
-- Cycle close-out with payout reconciliation and downloadable round statements; CSV ledger preview/import; private note/image evidence; and a history-based cycle forecast.
+- Cycle close-out with payout reconciliation and a printable close-out packet containing the saved rules, entry confirmation states, corrections, payout note, and any separate Signet receipt; CSV ledger preview/import; private note/image evidence; and a history-based cycle forecast.
 - Non-custodial Bitcoin Signet transfers through Sats Connect. The connected wallet controls the keys and asks the user to review the amount and network fee.
 - Signet transaction receipts can be attached to a closed payout after matching txid, recipient, and sats against the public Signet explorer. This record stays separate from XOF accounting.
 - Public Signet transaction lookup on the explainer page, so a judge can inspect a real transaction's outputs and confirmation state without installing a wallet. Arbitrary public transactions are not attributed to TontineKit or any circle.
@@ -27,7 +28,7 @@ The XOF ledger and Bitcoin transaction path are intentionally separate. Signet d
 
 ## Demo and submission
 
-Use the public [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) entry point for a one-click, read-only walkthrough of fictional sample data. The Worker blocks record changes for that shared account. To try creating or changing records, create a separate organizer account from the Judge Mode page; use fictional names and amounts there. Local organizer/member rehearsal passwords and invitation links remain in the ignored `DEMO_CREDENTIALS.local.txt`. See [`DEMO.md`](DEMO.md) for the guided three-minute story. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
+Use the public [Judge mode](https://tontinekit.graceperez769.workers.dev/judge) entry point for a one-click, read-only fictional workspace. It opens Overview directly; there is no automatic walkthrough. The Worker blocks record changes for that shared account. To try creating or changing records, create a separate organizer account from the Judge Mode page; use fictional names and amounts there. Local organizer/member rehearsal passwords and invitation links remain in the ignored `DEMO_CREDENTIALS.local.txt`. See [`DEMO.md`](DEMO.md) for a manual three-minute video outline. Close-outs and payout rotation are ledger/planning tools; neither transfers funds.
 
 The target user and pain point remain hypotheses; no organizer interviews have been completed. See the [impact and pilot measurement plan](https://tontinekit.graceperez769.workers.dev/impact) for public context, limitations, and what to measure next.
 

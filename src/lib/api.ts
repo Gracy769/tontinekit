@@ -7,8 +7,9 @@ export type Circle = {
   memberCount: number; totalXof: number; members: Member[]; recentContributions: Contribution[]
 }
 export type CycleMember = { id: string; name: string; status: 'paid' | 'partial' | 'awaiting-confirmation' | 'pending' | 'late'; contribution: (Contribution & { confirmedAt: string | null }) | null }
+export type CycleEntry = Contribution & { memberId: string; confirmedAt: string | null }
 export type SignetPayoutReceipt = { id: string; cycleId: string; payoutMemberId: string | null; recipientAddress: string; amountSats: number; txid: string; confirmed: boolean; blockHeight: number | null; verifiedAt: string; network: 'Signet'; explorerUrl: string }
-export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; signetReceipts?: SignetPayoutReceipt[]; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[] }
+export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; signetReceipts?: SignetPayoutReceipt[]; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[]; entries?: CycleEntry[] }
 export type MemberCircle = { id: string; name: string; memberId: string; memberName: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; members: Array<{ id: string; displayName: string }>; cycles: CircleCycle[]; contributions: Contribution[] }
 export type Analytics = {
   monthly: Array<{ period: string; totalXof: number; recordCount: number }>
@@ -16,6 +17,7 @@ export type Analytics = {
   members: Array<{ id: string; name: string; circleName: string; totalXof: number }>
 }
 export type ReportContribution = Contribution & { circleName: string }
+export type ContributionDispute = { id: string; contributionId: string; groupId: string; circleName: string; memberId: string; memberName: string; amountXof: number; contributionCreatedAt: string; explanation: string; status: 'open' | 'resolved' | 'dismissed'; organizerResponse: string | null; createdAt: string; updatedAt: string }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await auth?.currentUser?.getIdToken()
@@ -50,9 +52,13 @@ export const api = {
   acceptInvite: (token: string) => request<{ joined: boolean }>(`/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: '{}' }),
   memberCircles: () => request<{ circles: MemberCircle[] }>('/member/circles'),
   confirmContribution: (contributionId: string) => request<{ confirmed: boolean }>(`/member/contributions/${contributionId}/confirm`, { method: 'POST', body: '{}' }),
+  memberDisputes: () => request<{ disputes: ContributionDispute[] }>('/member/disputes'),
+  openDispute: (contributionId: string, explanation: string) => request<{ dispute: ContributionDispute }>(`/member/contributions/${contributionId}/disputes`, { method: 'POST', body: JSON.stringify({ explanation }) }),
+  disputes: () => request<{ disputes: ContributionDispute[] }>('/disputes'),
+  updateDispute: (id: string, status: 'resolved' | 'dismissed', organizerResponse: string) => request<{ updated: boolean }>(`/disputes/${id}`, { method: 'PATCH', body: JSON.stringify({ status, organizerResponse }) }),
   correctContribution: (id: string, body: { amountXof: number; note: string; reason: string }) => request<{ corrected: boolean }>(`/contributions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  receipt: (id: string) => request<{ receipt: Contribution & { circleName: string; confirmedAt: string | null; confirmation: 'member-confirmed' | 'organizer-recorded' } }>(`/contributions/${id}/receipt`),
-  audit: (groupId: string) => request<{ events: Array<{ id: string; type: string; details: Record<string, unknown>; createdAt: string; memberName: string | null }> }>(`/groups/${groupId}/audit`),
+  receipt: (id: string) => request<{ receipt: Contribution & { circleName: string; confirmedAt: string | null; confirmation: 'member-confirmed' | 'organizer-recorded'; history: Array<{ type: string; details: Record<string, unknown>; createdAt: string }> } }>(`/contributions/${id}/receipt`),
+  audit: (groupId: string) => request<{ events: Array<{ id: string; contributionId: string | null; type: string; details: Record<string, unknown>; createdAt: string; memberName: string | null }> }>(`/groups/${groupId}/audit`),
   closeCycle: (groupId: string, cycleId: string, body: { payoutMemberId: string; payoutAmountXof: number; note: string }) => request<{ closed: boolean; recordedXof: number }>(`/groups/${groupId}/cycles/${cycleId}/close`, { method: 'POST', body: JSON.stringify(body) }),
   attachSignetReceipt: (groupId: string, cycleId: string, body: { payoutMemberId: string; recipientAddress: string; amountSats: number; txid: string }) => request<{ receipt: SignetPayoutReceipt }>(`/groups/${groupId}/cycles/${cycleId}/signet-receipts`, { method: 'POST', body: JSON.stringify(body) }),
   verifySignetReceipt: (receiptId: string) => request<{ receipt: SignetPayoutReceipt }>(`/signet-receipts/${receiptId}/verify`, { method: 'POST', body: '{}' }),
