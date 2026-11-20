@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Check, CircleDollarSign, Fingerprint, UsersRound, FlaskConical } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, CircleDollarSign, Fingerprint, UsersRound, FlaskConical, History, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Brand } from '../components/Brand'
@@ -33,7 +33,7 @@ export function HomePage() {
     <section className="home-hero">
       <h1>KEEP THE<br /><span>CIRCLE CLEAR.</span></h1>
       <div className="hero-copy">
-        <p>Organize contribution schedules, member records, and XOF entries for your savings circle—in one private workspace.</p>
+        <p>For savings-circle organizers tracking schedules, partial contributions, corrections, and payout reconciliation—in one private workspace.</p>
         <div className="hero-actions">
           <Link className="hero-primary" to={workspacePath}>{user ? 'Open workspace' : 'Sign in'} <ArrowRight size={17} /></Link>
           {!user && <><Link className="hero-secondary" to="/signup">Create an account</Link><Link className="hero-secondary" to="/judge">Try judge mode <ArrowRight size={14}/></Link></>}
@@ -43,8 +43,8 @@ export function HomePage() {
     </section>
 
     <section className="workspace-showcase" aria-labelledby="workspace-preview-title">
-      <div className="showcase-heading"><div><span className="showcase-label">TONTINEKIT WORKSPACE</span><h2 id="workspace-preview-title">A clear view of the work behind every circle.</h2></div><Link to={workspacePath}>{user ? 'Go to workspace' : 'Explore your workspace'} <ArrowRight size={15} /></Link></div>
-      <div className="mock-dashboard" role="img" aria-label="Illustrative view of a new TontineKit workspace with contribution records and circle totals">
+      <div className="showcase-heading"><div><span className="showcase-label">FICTIONAL SAMPLE · READ-ONLY</span><h2 id="workspace-preview-title">Follow one round from contribution to reconciliation.</h2></div><Link to={user ? '/app' : '/judge'}>{user ? 'Open workspace' : 'Explore the sample'} <ArrowRight size={15} /></Link></div>
+      <div className="mock-dashboard" aria-labelledby="workspace-preview-title">
         <div className="mock-sidebar">
           <div className="mock-brand"><Brand markOnly /><span>Workspace</span></div>
           <div className="mock-nav-current"><span className="mock-nav-icon"><Fingerprint size={15} /></span>Overview</div>
@@ -54,16 +54,16 @@ export function HomePage() {
         </div>
         <div className="mock-main">
           <div className="mock-topline"><span>Workspace <i>/</i> Overview</span><span className="mock-private"><i />PRIVATE</span></div>
-          <div className="mock-welcome"><div><span>YOUR CIRCLE, IN SYNC</span><h3>{user?.displayName ? `Good day, ${user.displayName.split(/[\s@]/)[0]}.` : 'Your circle, in sync.'}</h3><p>Keep your schedules and contribution entries together.</p></div><Link to={workspacePath}>Open workspace <ArrowRight size={14} /></Link></div>
+          <div className="mock-welcome"><div><span>ORGANIZER VIEW · FICTIONAL DATA</span><h3>{user?.displayName ? `Good day, ${user.displayName.split(/[\s@]/)[0]}.` : 'Make every round easier to explain.'}</h3><p>For circle organizers tracking contributions, shortfalls, and payout turns.</p></div><Link to={user ? '/app' : '/judge'}>Explore this sample <ArrowRight size={14} /></Link></div>
           <div className="mock-stats">
-            <div className="mock-stat"><span>Total recorded</span><b>0 <small>XOF</small></b><i>Across your circles</i></div>
-            <div className="mock-stat"><span>Active circles</span><b>00</b><i>Groups you manage</i></div>
-            <div className="mock-stat"><span>People in your circles</span><b>00</b><i>Member records</i></div>
+            <div className="mock-stat"><span>Total recorded</span><b>351,000 <small>XOF</small></b><i>Across 3 fictional circles</i></div>
+            <div className="mock-stat"><span>Active circles</span><b>03</b><i>Example groups</i></div>
+            <div className="mock-stat"><span>People in circles</span><b>13</b><i>Fictional member records</i></div>
           </div>
-          <div className="mock-ledger"><div><b>Your circles</b><span>Contribution schedules and records</span></div><div className="mock-empty"><span className="mock-empty-icon"><UsersRound size={19} /></span><b>Your first circle starts here</b><small>Create a circle to organize your contribution records.</small><Link to={workspacePath}>Create a circle <ArrowRight size={13} /></Link></div></div>
+          <div className="mock-ledger"><div><b>Dakar Market Savings</b><span>Fictional · monthly · 5 members</span></div><div className="mock-ledger-row"><span className="mock-ledger-icon"><History size={16}/></span><span><b>Round reconciliation</b><small>Expected pool · recorded entries · remaining shortfall</small></span><strong>Review round <ArrowRight size={13}/></strong></div><div className="mock-boundary"><ShieldCheck size={13}/> Entries show what the organizer recorded; they do not confirm cash or mobile-money settlement.</div></div>
         </div>
       </div>
-      <p className="showcase-caption">A new account starts with a private, empty workspace. Your records appear as you add them.</p>
+      <p className="showcase-caption">Fictional sample values. Select “Explore the sample” to open the read-only judge walkthrough; create an account to try the workflow with your own records.</p>
     </section>
 
     <section className="home-process" id="how-it-works">

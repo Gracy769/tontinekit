@@ -18,7 +18,9 @@ const date = (value: string | null | undefined) => {
 export function CyclesPage() {
   const { user } = useAuth(); const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [groups, setGroups] = useState<Circle[]>([]); const [groupId, setGroupId] = useState(() => searchParams.get('circle') ?? ''); const [cycles, setCycles] = useState<CircleCycle[]>([])
+  const groupId = searchParams.get('circle') ?? ''
+  const setGroupId = useCallback((next: string) => setSearchParams((current) => { const updated = new URLSearchParams(current); if (next) updated.set('circle', next); else updated.delete('circle'); return updated }, { replace: true }), [setSearchParams])
+  const [groups, setGroups] = useState<Circle[]>([]); const [cycles, setCycles] = useState<CircleCycle[]>([])
   const [error, setError] = useState(''); const [loading, setLoading] = useState(true); const [notice, setNotice] = useState(''); const [recordFor, setRecordFor] = useState<{ cycleId: string; memberId: string; memberName: string } | null>(null)
   const [forecast, setForecast] = useState<{ averageDaysLate: number | null; expectedCompletionAt: string | null; likelyOnSchedule: boolean | null; sampleSize: number; confidence: string } | null>(null)
   const [closing, setClosing] = useState<CircleCycle | null>(null); const [catchup, setCatchup] = useState<{ cycleId: string; memberId: string; name: string } | null>(null)
@@ -27,9 +29,8 @@ export function CyclesPage() {
     try { const next = (await api.groups()).groups; setGroups(next); cacheCircles(user.uid, next); if (!groupId && next[0]) setGroupId(next[0].id) }
     catch (e) { const cached = readCachedCircles(user.uid); setGroups(cached); if (!groupId && cached[0]) setGroupId(cached[0].id); if (!cached.length) setError(e instanceof Error ? e.message : 'Could not load circles.') }
     finally { setLoading(false) }
-  }, [user, groupId])
+  }, [user, groupId, setGroupId])
   useEffect(() => { void refreshGroups() }, [refreshGroups])
-  useEffect(() => { const requested = searchParams.get('circle'); if (requested && requested !== groupId) setGroupId(requested) }, [searchParams, groupId])
   const refreshCycles = useCallback(async () => { if (!groupId) { setCycles([]); setForecast(null); return } try { setCycles((await api.cycles(groupId)).cycles); const f = await api.forecast(groupId); setForecast(f.forecast) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load cycles.') } }, [groupId])
   useEffect(() => { void refreshCycles() }, [refreshCycles])
   const selected = groups.find((g) => g.id === groupId)
@@ -62,7 +63,7 @@ export function CyclesPage() {
   const saveCatchup = async (data: { plan: string; targetDate: string }) => { if (!selected || !catchup) return; try { await api.catchupPlan(selected.id, catchup.cycleId, { memberId: catchup.memberId, ...data }); setCatchup(null); setNotice('Catch-up plan saved.'); await refreshCycles() } catch (e) { setError(e instanceof Error ? e.message : 'Could not save catch-up plan.') } }
   const totals = useMemo(() => cycles.map((cycle) => { const recorded = cycle.members.reduce((sum, m) => sum + (m.contribution?.amountXof ?? 0), 0); return { ...cycle, recorded, shortfall: Math.max(0, cycle.targetXof - recorded) } }), [cycles])
   return <div className="content-wrap dashboard-page"><div className="page-title-row"><div><div className="eyebrow">CYCLE PLANNER</div><h1>{t('cycles.title')}</h1><p>{t('cycles.subtitle')}</p></div><button className="outline-button" onClick={() => void refreshCycles()}><RefreshCw size={14}/>{t('refresh') === 'refresh' ? 'Refresh' : t('refresh')}</button></div>
-    <div className="cycle-toolbar"><label>Select circle<select value={groupId} onChange={(e) => { const next = e.target.value; setGroupId(next); setSearchParams((current) => { const updated = new URLSearchParams(current); if (next) updated.set('circle', next); else updated.delete('circle'); return updated }, { replace: true }) }}><option value="">Choose a circle</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label><button className="outline-button" onClick={downloadCalendar} disabled={!selected}><CalendarDays size={15}/>{t('reminder.calendar')}</button></div>
+    <div className="cycle-toolbar"><label>Select circle<select value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">Choose a circle</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label><button className="outline-button" onClick={downloadCalendar} disabled={!selected}><CalendarDays size={15}/>{t('reminder.calendar')}</button></div>
     {notice && <div className="form-message success" role="status">{notice}</div>}{error && <div className="page-alert" role="alert">{error}</div>}
     {forecast && <section className="section-card forecast-card"><TrendingUp size={17}/><span><b>Cycle forecast · {forecast.confidence}</b><small>{forecast.sampleSize ? `Based on ${forecast.sampleSize} confirmed entries, expected finish is ${forecast.expectedCompletionAt ?? 'not available'} (${forecast.likelyOnSchedule ? 'likely on schedule' : 'may finish late'}). Forecast only, not a guarantee.` : 'Not enough confirmed history to estimate timing yet.'}</small></span></section>}
     {loading ? <div className="section-card loading-state">{t('loading')}</div> : !groups.length ? <div className="section-card empty-activity">Create a circle to plan contribution cycles.</div> : <div className="cycle-board">{totals.map((cycle, index) => <section className="section-card cycle-card" key={cycle.id}><div className="cycle-card-head"><div><span className="eyebrow">{index === 0 ? 'NEXT CYCLE' : `CYCLE ${String(index + 1).padStart(2, '0')}`}</span><h2>{date(cycle.dueAt)}</h2><p>{t('cycles.payout')}: {date(cycle.payoutAt)}</p></div><span className="cycle-pool">{t('cycles.target')}<b>{money(cycle.targetXof)}</b></span></div>

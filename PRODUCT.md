@@ -1,47 +1,37 @@
-# Product
+# TontineKit product brief
 
-<!-- impeccable:product-schema 1 -->
+## Platform and primary user
 
-## Platform
+TontineKit is a web app for organizers of informal savings circles (tontines) who need to track schedules, member records, partial contributions, corrections, and round close-outs in one place. Members can join through an organizer invitation, view their circle, and confirm their own contribution records.
 
-web
+The current primary user and problem statement remain hypotheses. No organizer interviews or pilot measurements have been completed.
 
-## Users
+## Product purpose
 
-People organizing a tontine or community savings circle who need one place to keep schedules, member details, and contribution records. Current workflows are organizer-managed; members do not sign in to view the circle in this version.
+Help an organizer answer: “Did the round add up, what remains outstanding, and how was the payout recorded?” The app provides a private ledger and review trail; it does not move or verify cash or mobile-money funds.
 
-## Product Purpose
+## Bitcoin’s role and boundary
 
-TontineKit helps organizers keep contribution schedules and XOF records for community savings circles clear and up to date.
+Bitcoin is an optional, non-custodial test-network integration in this MVP. A compatible wallet can send Signet sats, and the app can independently check a transaction ID and expected output against a public Signet explorer. This makes the Bitcoin interaction a real wallet-approved, on-chain workflow in the prototype. It does not settle an XOF contribution, establish local demand, or prove that a tontine payout happened. Signet coins have no real-world value. The project does not convert XOF to BTC or process real-fund payments.
 
-## Positioning
+## Current capabilities
 
-Private, account-scoped circle records with optional Bitcoin Signet wallet ownership proof. Wallet linking is a message signature only; it does not move Bitcoin or verify an XOF contribution.
+- Firebase email/password and Google authentication for organizers and invited members.
+- Owner-scoped circle, member, cycle, contribution, correction, evidence, and audit records in Neon Postgres.
+- Weekly/monthly schedules, flexible XOF contributions, arrears plans, duplicate warnings, member confirmations, and dated rules.
+- Cycle reconciliation, recorded payout recipient/amount, downloadable statement, CSV import/export, analytics, reports, and timing forecast.
+- Optional Sats Connect wallet flow for Bitcoin Signet sends and receipt verification.
+- A public Signet transaction lookup for judges without a wallet; arbitrary transactions are not attributed to a circle or TontineKit.
+- A public, fictional, read-only judge account. Users who want to create or edit records can use their own separate organizer account.
 
-## Operating Context
+## Product principles
 
-Organizers create a circle, add member records, and record contributions against weekly or monthly schedules. The product is a web app used on a phone or laptop.
+- Distinguish “entered,” “member-confirmed,” and “on-chain Signet-confirmed.” These describe different facts.
+- Keep personal workspaces private to their authenticated account; keep sample data fictional and read-only.
+- Never imply an organizer-entered record proves cash or mobile-money settlement.
+- Explain the Bitcoin integration without suggesting it is necessary for XOF accounting.
+- State pilot hypotheses and limits honestly; do not invent adoption or savings claims.
 
-## Capabilities and Constraints
+## Measures for a future pilot
 
-- Firebase email/password and Google account sign-in.
-- Circle, member, and contribution records are stored in Neon Postgres and scoped to the signed-in Firebase account.
-- Contribution amounts are recorded in XOF; TontineKit does not verify cash or mobile-money transfers.
-- Optional Leather wallet linking uses Bitcoin Signet and BIP-322 message signature verification. No Bitcoin transaction or network fee is part of wallet linking.
-- Signet coins have no real-world value. The app does not currently process real-fund payments.
-
-## Brand Commitments
-
-The product name is TontineKit. The user references Coinbase's public landing page for the product homepage and Coinbase's sign-in page as a reference for authentication. Keep product claims factual and the sign-in flow separate from the public homepage.
-
-## Evidence on Hand
-
-- User-provided screenshots of a Coinbase sign-in page, a Coinbase marketing page, and the TontineKit dashboard/auth interface.
-- No user testimonials, impact measurements, customer logos, or independently verified contribution data have been supplied. Do not invent them.
-
-## Product Principles
-
-- Make contribution schedules and records easy for an organizer to understand.
-- Keep records private to the signed-in account in the current version.
-- Distinguish organizer-entered records from verified transfers.
-- Explain the Signet wallet signature accurately and never imply it is a payment.
+With informed consent, compare round-reconciliation time, missing/duplicate discrepancies, correction frequency, and task completion on a mid-range phone or slow connection. Record sample size, dates, and method; do not treat a small sample as population evidence.
