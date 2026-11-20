@@ -17,9 +17,7 @@
 
 ## Live Video Walkthrough
 
-<!-- Upload the final demo video to GitHub or Devpost, then replace this note with its link or embed. -->
 
-<p align="center"><em>Video walkthrough will be added here.</em></p>
 
 ---
 
