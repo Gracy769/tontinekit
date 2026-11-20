@@ -1,43 +1,57 @@
-import { useState } from 'react'
-import { ArrowUpRight, Bitcoin, CircleAlert, ExternalLink, WalletCards } from 'lucide-react'
-import { api } from '../lib/api'
-import { connectSignetWallet, disconnectSignetWallet, sendSignetTransfer, type SignetWalletAccount } from '../lib/signetWallet'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Bitcoin, CircleAlert, ExternalLink } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { api, type Circle, type CircleCycle } from '../lib/api'
+import { useAuth } from '../auth/AuthContext'
+import { SignetPayoutPanel } from './CyclesPage'
 
-export function BitcoinPage() {
-  const [account, setAccount] = useState<SignetWalletAccount | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [to, setTo] = useState(''); const [sats, setSats] = useState('1000'); const [txid, setTxid] = useState(''); const [confirmation, setConfirmation] = useState<{ confirmed: boolean; blockHeight: number | null } | null>(null); const [checking, setChecking] = useState(false)
-  const connect = async () => {
-    setBusy(true); setError(''); setMessage('')
-    try {
-      const connected = await connectSignetWallet()
-      setAccount(connected); setMessage('Connected on Signet. Your wallet will show the recipient, amount, and fee before you approve a transfer.')
-    } catch (e) { setError(walletError(e instanceof Error ? e.message : 'Could not connect to a compatible Bitcoin wallet.')) }
-    finally { setBusy(false) }
-  }
-  const send = async (event: React.FormEvent) => {
-    event.preventDefault(); setBusy(true); setError(''); setMessage(''); setTxid('')
-    try {
-      if (!account) throw new Error('Connect a Bitcoin wallet first.')
-      const value = Number(sats)
-      if (!Number.isSafeInteger(value) || value < 1) throw new Error('Enter a positive whole number of satoshis.')
-      if (!/^(tb1|bcrt1|[mn2])[a-zA-HJ-NP-Z0-9]{20,90}$/i.test(to.trim())) throw new Error('Enter a valid test-network Bitcoin address.')
-      const id = await sendSignetTransfer(to.trim(), value)
-      setTxid(id); setMessage('The wallet accepted the Signet transaction.'); setConfirmation(null)
-      try { const status = await api.verifySignetTransaction(id, to.trim(), value); setConfirmation({ confirmed: status.confirmed, blockHeight: status.blockHeight }) }
-      catch { setMessage('Broadcast by your wallet. The Signet explorer has not indexed it yet; use Refresh status or open the explorer link.') }
-    } catch (e) { setError(walletError(e instanceof Error ? e.message : 'The Signet payment was not completed.')) }
-    finally { setBusy(false) }
-  }
-  const refreshStatus = async () => { setChecking(true); try { const status = await api.verifySignetTransaction(txid, to.trim(), Number(sats)); setConfirmation({ confirmed: status.confirmed, blockHeight: status.blockHeight }); setMessage(status.confirmed ? 'Signet transaction is confirmed on the test network.' : 'Transaction found on Signet and is awaiting confirmation.') } catch (e) { setError(e instanceof Error ? e.message : 'Could not refresh transaction status.') } finally { setChecking(false) } }
-  return <div className="content-wrap dashboard-page"><div className="page-title-row"><div><div className="eyebrow">BITCOIN · SIGNET</div><h1>Signet payments</h1><p>Send test-network Bitcoin from a wallet you control.</p></div><span className="network-badge"><i/>SIGNET</span></div>
-    <div className="bitcoin-grid"><section className="section-card bitcoin-connect"><div className="bitcoin-mark"><Bitcoin size={25}/></div><h2>{account ? 'Wallet connected' : 'Connect a Bitcoin wallet'}</h2><p>{account ? account.address : 'Connect with Sats Connect. Compatible browser wallets include Xverse and UniSat.'}</p>{!account ? <button className="dark-button" disabled={busy} onClick={() => void connect()}><WalletCards size={17}/>{busy ? 'Waiting for wallet…' : 'Connect wallet'}</button> : <button className="outline-button" onClick={() => void disconnectSignetWallet().finally(() => setAccount(null))}>Disconnect wallet</button>}{error && <div className="wallet-connect-error" role="alert"><b>Wallet connection</b><span>{error}</span><small>Install and unlock a Bitcoin wallet extension, set it to Signet, then try again.</small><div><a href="https://www.xverse.app/download" target="_blank" rel="noreferrer">Get Xverse</a><a href="https://unisat.io/download" target="_blank" rel="noreferrer">Get UniSat</a></div></div>}<span className="field-help">TontineKit never receives your seed phrase or private keys.</span></section>
-      <section className="section-card bitcoin-send"><div className="card-heading"><div><h2>Send Signet sats</h2><p>Your wallet reviews the recipient, amount, and network fee.</p></div><ArrowUpRight size={19}/></div><form className="modal-form" onSubmit={(e) => void send(e)}><label>Recipient Signet address<input value={to} onChange={(e) => setTo(e.target.value)} placeholder="tb1…" required /></label><label>Amount (sats)<input type="number" min="1" step="1" value={sats} onChange={(e) => setSats(e.target.value)} required /></label><button className="primary-button" disabled={busy || !account}>{busy ? 'Waiting for wallet…' : 'Review in wallet'} <ArrowUpRight size={16}/></button></form>{error && <p className="form-message error" role="alert">{error}</p>}{message && <p className="form-message success" role="status">{message}</p>}{txid && <div className="signet-transaction-proof"><b>{confirmation ? confirmation.confirmed ? `Confirmed on Signet${confirmation.blockHeight ? ` · block ${confirmation.blockHeight}` : ''}` : 'Found on Signet · awaiting confirmation' : 'Broadcast · waiting for explorer status'}</b><code>{txid}</code><div><button className="tiny-action" onClick={() => void refreshStatus()} disabled={checking}>{checking ? 'Checking…' : 'Refresh status'}</button><a href={`https://mempool.space/signet/tx/${encodeURIComponent(txid)}`} target="_blank" rel="noreferrer">Open explorer <ExternalLink size={13}/></a></div><small>This confirms only a Signet test-network transaction. It does not confirm an XOF contribution or payout.</small></div>}</section>
-    </div>
-    <div className="bitcoin-notice"><CircleAlert size={18}/><div><b>Test network only</b><p>Signet coins have no real-world value. The wallet displays the network fee before you approve. Do not use this flow for tontine contributions or real funds. Contribution records stay in XOF and are separate.</p></div></div>
-  </div>
+type CirclePayouts = { circle: Circle; cycles: CircleCycle[] }
+const money = (value: number) => `${new Intl.NumberFormat('fr-SN').format(value)} XOF`
+const date = (value: string) => {
+  const normalized = value.slice(0, 10)
+  const parsed = new Date(`${normalized}T12:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parsed) : 'Date unavailable'
 }
 
-function walletError(message: string) {
-  const normalized = message.toLocaleLowerCase()
-  if (normalized.includes('no wallet provider') || normalized.includes('no wallets detected') || normalized.includes('provider was found')) return 'No Sats Connect compatible Bitcoin wallet was detected. Install and unlock Xverse or UniSat in this browser, then try again.'
-  return message
+export function BitcoinPage() {
+  const { user } = useAuth()
+  const [items, setItems] = useState<CirclePayouts[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const readOnly = user?.email === import.meta.env.VITE_JUDGE_DEMO_EMAIL
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      setLoading(true); setError('')
+      try {
+        const circles = (await api.groups()).groups
+        const rows = await Promise.all(circles.map(async (circle) => ({ circle, cycles: (await api.cycles(circle.id)).cycles.filter((cycle) => Boolean(cycle.closedAt && cycle.payoutMemberId)) })))
+        if (active) setItems(rows.filter((row) => row.cycles.length))
+      } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : 'Could not load circle payouts.') }
+      finally { if (active) setLoading(false) }
+    }
+    void load()
+    return () => { active = false }
+  }, [])
+
+  const payoutCount = items.reduce((sum, item) => sum + item.cycles.length, 0)
+  return <div className="content-wrap dashboard-page">
+    <div className="page-title-row"><div><div className="eyebrow">BITCOIN · SIGNET</div><h1>Circle payouts</h1><p>Review a closed round, its XOF reconciliation, and the optional Signet test transfer for its recipient.</p></div><span className="network-badge"><i/>SIGNET</span></div>
+    <section className="bitcoin-payout-intro"><div className="bitcoin-mark"><Bitcoin size={23}/></div><div><b>One payout record, two separate ledgers</b><p>The circle’s agreed payout stays in XOF. A Signet transfer is optional, uses test coins, and never marks an XOF payout as settled.</p></div><a href="/signet" className="tiny-action">Signet details <ExternalLink size={12}/></a></section>
+    {error && <div className="page-alert" role="alert">{error}</div>}
+    {loading ? <section className="section-card loading-state">Loading closed circle rounds…</section> : payoutCount ? <div className="bitcoin-payout-list">{items.map(({ circle, cycles }) => <section className="bitcoin-circle-card section-card" key={circle.id}><header><div><span className="eyebrow">CIRCLE</span><h2>{circle.name}</h2><p>{circle.memberCount} members · {money(circle.contributionXof)} per {circle.frequency === 'weekly' ? 'week' : 'month'}</p></div><Link to={`/app/cycles?circle=${encodeURIComponent(circle.id)}`} className="tiny-action">Open cycles <ArrowRight size={13}/></Link></header>
+      {cycles.map((cycle) => {
+        const recorded = cycle.entries?.reduce((sum, entry) => sum + entry.amountXof, 0) ?? 0
+        const shortfall = Math.max(0, cycle.targetXof - recorded)
+        const recipient = cycle.members.find((member) => member.id === cycle.payoutMemberId)
+        const memberRecorded = recipient?.contribution?.amountXof ?? 0
+        const memberDue = cycle.contributionDueXof ?? circle.contributionXof
+        return <article className="bitcoin-round-card" key={cycle.id}><div className="bitcoin-round-summary"><div><span className="eyebrow">CLOSED ROUND · CONTRIBUTION DUE {date(cycle.dueAt)} · PAYOUT {date(cycle.payoutAt)}</span><h3>Payout to {recipient?.name ?? 'member'}</h3><p>Agreed XOF payout <b>{money(cycle.payoutAmountXof ?? 0)}</b> · Member contribution recorded {money(memberRecorded)} / due {money(memberDue)} · {recipient?.status === 'awaiting-confirmation' ? 'awaiting member confirmation' : recipient?.status === 'paid' ? 'member-confirmed' : recipient?.status === 'partial' ? 'partial contribution recorded' : recipient?.status === 'late' ? 'contribution not recorded by due date' : 'contribution pending'}</p><p>Recipient Signet address: {recipient?.signetAddress ? `${recipient.signetWalletConfirmed ? 'wallet-connected by member' : 'linked'} · ${recipient.signetAddress}` : 'not linked'}</p></div><div className="bitcoin-round-figures"><span><small>POOL RECORDED</small><b>{money(recorded)}</b></span><span><small>SHORTFALL</small><b>{money(shortfall)}</b></span></div></div>
+          {readOnly && <div className="judge-round-note"><CircleAlert size={15}/> Fictional sample data · live wallet actions are disabled for this account.</div>}
+          <SignetPayoutPanel groupId={circle.id} cycle={{ ...cycle, recorded, shortfall }} userId={user?.uid ?? ''} readOnly={readOnly}/>
+        </article>
+      })}</section>)}</div> : <section className="section-card bitcoin-payout-empty"><div className="bitcoin-mark"><Bitcoin size={24}/></div><h2>No closed round payouts yet</h2><p>Close a round in XOF first. Its recipient and agreed amount will appear here, ready for an optional Signet test transfer.</p><Link to="/app/cycles" className="primary-button compact">Go to cycles <ArrowRight size={15}/></Link></section>}
+    <div className="bitcoin-notice"><CircleAlert size={18}/><div><b>Test network only</b><p>Signet coins have no real-world value. The wallet shows the network fee before approval. This transaction is separate from tontine contributions and XOF payout records.</p></div></div>
+  </div>
 }

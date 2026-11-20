@@ -115,7 +115,7 @@ The only Worker secret required by the app is `DATABASE_URL`. Firebase ID tokens
 
 ## Bitcoin Signet transfers
 
-From a closed cycle’s payout panel, connect a compatible wallet such as Xverse or UniSat through Sats Connect. TontineKit requests a Signet connection, checks the active network before each transfer, and asks you to enter the recipient’s Signet address and a satoshi amount. Review and approve in the wallet; the wallet constructs, signs, and broadcasts the transaction and displays its network fee. TontineKit never receives a seed phrase or private key. The resulting txid is saved to the selected cycle and checked against the explorer. If the explorer is delayed, the receipt stays pending and can be refreshed or saved again; do not resend the payment. These transfers are test-only and separate from the XOF savings ledger.
+From **My memberships**, a linked member can connect their own Signet wallet and attach its payment address to their member record. On **Signet payments**, an organizer selects a closed round and reviews the XOF payout, member contribution status, pool shortfall, and member-linked destination. They enter a separate amount in sats; the wallet reviews the destination, amount, and fee and must approve the send. The txid is attached to that round and checked against the Signet explorer. If the explorer is delayed, the receipt stays pending and can be refreshed or saved again; do not resend the payment. The sat amount is not an XOF conversion and the transfer does not settle the XOF payout. TontineKit never receives a seed phrase or private key; Signet coins have no real-world value.
 
 ## Security model and threat boundaries
 

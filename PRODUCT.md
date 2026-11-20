@@ -12,7 +12,7 @@ Help an organizer answer: “Did the round add up, what remains outstanding, and
 
 ## Bitcoin’s role and boundary
 
-Bitcoin is an optional, non-custodial test-network integration in this MVP. From a closed cycle’s payout panel, a compatible wallet can send Signet sats and the resulting txid is associated with that cycle. The app checks the transaction ID and expected output against a public Signet explorer and represents delayed lookup as pending. This is a real wallet-approved, on-chain test workflow in the prototype. It does not settle an XOF contribution, establish local demand, or prove that an XOF payout happened. Signet coins have no real-world value. The project does not convert XOF to BTC or process real-fund payments.
+Bitcoin is an optional, non-custodial test-network integration in this MVP. A member can link their own Signet wallet address to their membership. From **Signet payments**, the organizer selects a closed round, sees its recorded XOF payout, contribution status, and shortfall, then may send a separately chosen sat amount to that member-linked address. The wallet approves and broadcasts; TontineKit attaches the resulting txid to the round and checks the expected output against a public Signet explorer. Delayed lookup remains pending. This is a real wallet-approved, on-chain test workflow in the prototype. It does not settle an XOF contribution, establish local demand, or prove that an XOF payout happened. Signet coins have no real-world value. The project does not convert XOF to BTC or process real-fund payments.
 
 ## Current capabilities
 

@@ -1,16 +1,16 @@
 import { auth } from './firebase'
 
-export type Member = { id: string; displayName: string; contributionsTotal: number; joined?: boolean }
+export type Member = { id: string; displayName: string; contributionsTotal: number; joined?: boolean; signetAddress?: string | null; signetAddressConfirmedAt?: string | null }
 export type Contribution = { id: string; memberId: string; memberName: string; amountXof: number; note: string | null; createdAt: string; cycleId?: string; confirmedAt?: string | null }
 export type Circle = {
   id: string; name: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; createdAt: string
   memberCount: number; totalXof: number; members: Member[]; recentContributions: Contribution[]
 }
-export type CycleMember = { id: string; name: string; status: 'paid' | 'partial' | 'awaiting-confirmation' | 'pending' | 'late'; contribution: (Contribution & { confirmedAt: string | null }) | null }
+export type CycleMember = { id: string; name: string; signetAddress?: string | null; signetAddressConfirmedAt?: string | null; signetWalletConfirmed?: boolean; status: 'paid' | 'partial' | 'awaiting-confirmation' | 'pending' | 'late'; contribution: (Contribution & { confirmedAt: string | null }) | null }
 export type CycleEntry = Contribution & { memberId: string; confirmedAt: string | null }
 export type SignetPayoutReceipt = { id: string; cycleId: string; payoutMemberId: string | null; recipientAddress: string; amountSats: number; txid: string; confirmed: boolean; verificationStatus: 'pending' | 'unconfirmed' | 'confirmed' | 'rejected'; blockHeight: number | null; verifiedAt: string | null; network: 'Signet'; explorerUrl: string }
-export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; signetReceipts?: SignetPayoutReceipt[]; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[]; entries?: CycleEntry[] }
-export type MemberCircle = { id: string; name: string; memberId: string; memberName: string; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; members: Array<{ id: string; displayName: string }>; cycles: CircleCycle[]; contributions: Contribution[] }
+export type CircleCycle = { id: string; dueAt: string; payoutAt: string; targetXof: number; contributionDueXof?: number; closedAt?: string | null; payoutMemberId?: string | null; payoutAmountXof?: number | null; closeNote?: string | null; signetReceipts?: SignetPayoutReceipt[]; memberOrder?: string[]; catchupPlans?: Array<{ memberId: string; plan: string; targetDate: string | null }>; members: CycleMember[]; entries?: CycleEntry[] }
+export type MemberCircle = { id: string; name: string; memberId: string; memberName: string; signetAddress: string | null; signetAddressConfirmedAt: string | null; contributionXof: number; frequency: 'weekly' | 'monthly'; dueDay: number; members: Array<{ id: string; displayName: string }>; cycles: CircleCycle[]; contributions: Contribution[] }
 export type Analytics = {
   monthly: Array<{ period: string; totalXof: number; recordCount: number }>
   circles: Array<{ id: string; name: string; totalXof: number; recordCount: number }>
@@ -51,6 +51,7 @@ export const api = {
   invitation: (token: string) => request<{ invitation: { memberName: string; circleName: string; contributionXof: number; frequency: 'weekly' | 'monthly'; expiresAt: string } }>(`/invites/${encodeURIComponent(token)}`),
   acceptInvite: (token: string) => request<{ joined: boolean }>(`/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: '{}' }),
   memberCircles: () => request<{ circles: MemberCircle[] }>('/member/circles'),
+  setMemberSignetAddress: (groupId: string, address: string) => request<{ signetAddress: string; confirmedAt: string }>(`/member/circles/${groupId}/signet-address`, { method: 'PUT', body: JSON.stringify({ address }) }),
   confirmContribution: (contributionId: string) => request<{ confirmed: boolean }>(`/member/contributions/${contributionId}/confirm`, { method: 'POST', body: '{}' }),
   memberDisputes: () => request<{ disputes: ContributionDispute[] }>('/member/disputes'),
   openDispute: (contributionId: string, explanation: string) => request<{ dispute: ContributionDispute }>(`/member/contributions/${contributionId}/disputes`, { method: 'POST', body: JSON.stringify({ explanation }) }),
